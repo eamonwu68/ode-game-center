@@ -1,0 +1,41 @@
+{
+  "name": "ode-game-center",
+  "version": "1.9.0",
+  "private": false,
+  "license": "MIT",
+  "description": "ODE Game Center: an Epic-style local library + ODE storefront shell, with Xbox-layout gamepad support, playtime tracking, versioned installer and auto-update packaging.",
+  "homepage": "https://github.com/eamonwu68/ode-game-center#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eamonwu68/ode-game-center.git"
+  },
+  "bugs": {
+    "url": "https://github.com/eamonwu68/ode-game-center/issues"
+  },
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "build": "node build.mjs",
+    "release": "node release.mjs",
+    "deploy": "powershell -ExecutionPolicy Bypass -File deploy.ps1 -CloseRunning -Restart",
+    "restore": "powershell -ExecutionPolicy Bypass -File deploy.ps1 -Restore -CloseRunning -Restart",
+    "test:gamepad": "node tests/gamepad-e2e.mjs",
+    "test:gamepad:suspend": "node tests/gamepad-suspend-e2e.mjs",
+    "test:ui:v18": "node tests/v18-ui-fixes-e2e.mjs",
+    "test:v19": "node tests/v19-features-e2e.mjs",
+    "test:v19:lightbox": "node tests/v19-lightbox-store-e2e.mjs",
+    "test:ui": "node tests/ui-regression.mjs",
+    "test:library": "node tests/library-media-e2e.mjs",
+    "test:fullscreen": "node tests/fullscreen-search-e2e.mjs",
+    "test:reviews": "node tests/library-downloads-reviews-e2e.mjs",
+    "test:delete": "node tests/download-delete-e2e.mjs",
+    "test:uninstall": "node tests/uninstall-game-e2e.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@electron/asar": "3.4.1",
+    "7zip-bin": "5.2.0",
+    "playwright-core": "1.65.2"
+  }
+}

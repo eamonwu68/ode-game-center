@@ -1,0 +1,221 @@
+<p align="center">
+  <img src="assets/ode-game-center.png" width="112" height="112" alt="ODE Game Center icon">
+</p>
+
+<h1 align="center">ODE Game Center · ODE 游戏中心</h1>
+
+<p align="center">为 ODE 多功能助手打造的 Epic 风格本地游戏库与商店外壳 — 手柄全流程可操作，支持游玩时间、评分评价、本地数据备份与桌面/外部启动计时。</p>
+
+<p align="center">
+  <a href="https://github.com/eamonwu68/ode-game-center/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/eamonwu68/ode-game-center?label=release"></a>
+  <img alt="平台" src="https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6">
+  <a href="LICENSE"><img alt="许可证" src="https://img.shields.io/github/license/eamonwu68/ode-game-center?label=license"></a>
+  <a href="https://github.com/eamonwu68/ode-game-center/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/eamonwu68/ode-game-center/actions/workflows/ci.yml/badge.svg"></a>
+</p>
+
+> **非官方社区项目**：本界面不是 Epic Games 官方客户端，也不是 ODE 多功能助手的官方发布物。ODE 来自 [uy5.net/ode](https://www.uy5.net/ode/)。本仓库不包含 ODE 程序文件、原始 `app.asar`、游戏素材或任何人的账号凭据；使用者需自行从官方渠道获取 ODE。
+
+---
+
+## 最新版本
+
+- **v1.9.0（build 15）** · Windows 10/11 x64 · 安装包约 0.85 MB（不含 ODE 本体）
+- **[⬇ 下载安装包](https://github.com/eamonwu68/ode-game-center/releases/latest)**（GitHub Releases，附带 `SHA256SUMS.txt` 与 `latest.json`）
+- 也可以直接查看 [`release/RELEASE_NOTES.md`](release/RELEASE_NOTES.md) 和 [`CHANGELOG.md`](CHANGELOG.md)
+- 历史版本号、构建号、安装包文件名与 SHA-256 都保存在 [`release/release-history.json`](release/release-history.json)
+
+### 安装
+
+1. 从 [Releases](https://github.com/eamonwu68/ode-game-center/releases/latest) 下载 `ODEGameCenter-Setup-<version>.exe`。安装包本身**不含** ODE 专有程序。
+2. 双击运行，按向导安装到当前用户目录（默认 `%LOCALAPPDATA%\Programs\ODEGameCenter`，无需管理员权限，可改路径，支持空格与中文目录）。
+3. **首次安装需联网**。安装器会访问 ODE 官网获取官方 `ODE 多功能助手 Setup 1.7.0.exe`，校验固定的 SHA-256，再用自带的 7-Zip 独立解压器把官方运行时解压到程序私有目录，并应用本项目的界面层。它**不会运行 ODE 官方安装器、不写系统级注册表、不移动或删除已有的官方 ODE 安装**。
+4. 若官网暂时不可达，可手动下载 `ODE 多功能助手 Setup 1.7.0.exe`，改名为 `ODE-Setup-1.7.0.exe` 放到安装包同一目录后再运行，安装器会优先使用并校验它。当前基线见 [`installer/ode-baseline.json`](installer/ode-baseline.json)。
+5. 安装完成后桌面与开始菜单会出现 `ODE Game Center` 快捷方式；再次运行新版安装包即可覆盖升级并保留用户数据。
+
+> 安装包尚未使用商业代码签名，首次运行可能出现 Windows SmartScreen「未知发布者」提示；请用 `SHA256SUMS.txt` 核对安装包哈希后再决定运行。
+
+### 账号、数据与卸载
+
+- 首次打开有登录引导，点击后进入随运行组件提供的 ODE 原版账号管理界面，用自己的网盘账号登录。**本项目的界面层不读取或保存账号密码、Cookie；凭据由 ODE 自己写入用户目录。**
+- 安装版用户数据位置：`%APPDATA%\ODE Game Center`。本地库、下载记录由 ODE 保存；额外文件包括 `epic-ode-playtime.json`（游玩时间）、`epic-ode-reviews.json`（评分评价）、`epic-ode-game-prefs.json`（启动参数/快捷方式路径）、`epic-ode-ui.json` 等。设置页的「本地数据备份」可以导出/导入这些数据（不包含账号、游戏存档和游戏文件）。
+- Windows「设置 → 应用」卸载（或开始菜单卸载）会删除程序目录与快捷方式，但**保留** `%APPDATA%\ODE Game Center` 中的账号、游戏库、游玩时间与偏好；需要彻底清除时手动删除该目录。
+
+---
+
+## 功能
+
+### 界面与导航
+
+- **启动页自适应**：本地库为空时默认进入游戏商店，有本地游戏时默认进入 Epic 风格本地游戏库大图轮播与收藏卡片。
+- **游戏商店**：在线目录页、横向彩色类型卡片、最新/周热度/全部热度排序、增量加载与大窗口自适应；无「查看全部」等冗余标题层级。
+- **详情页**：在线与本地详情左上角返回按钮悬浮在顶栏下方，下滑不消失；高清截图/预告片（HLS）播放与系统浏览器外链。
+- **截图灯箱**：左右按钮、键盘 ←/→、手柄 LB/RB 循环切换；底部缩略图条点击直达；鼠标滚轮与触屏左右滑动切换；计数与 Esc/B 关闭。
+
+### 本地游戏库
+
+- **健康体检与库管理**：自动检测安装目录/启动文件缺失，卡片与 hero 标记「路径失效」，工具栏「库管理」显示失效数量。弹窗列出全部记录，失效项优先。
+- **修复路径 / 重新定位**：可编辑或选择安装目录/exe；选择文件夹会按原相对路径和旧 exe 文件名智能查找。保存时更新 ODE `localStore`，同步迁移该游戏的游玩时间、评分评价与启动参数，并自动重建已有桌面快捷方式。**不移动或删除任何文件。**
+- **安全清理失效记录**：可清理单条或全部失效记录；只删除 ODE 本地库中的记录，不删磁盘文件、下载任务/历史、游玩时间、评分评价与启动参数。
+- **实际占用空间**：递归统计游戏自身目录的文件数和字节数，本地详情与库管理均可查看/刷新。
+- **游戏选项**：每个游戏可保存独立启动参数（含双引号参数）；「重建桌面快捷方式」写入真实 `.lnk`（目标、工作目录、参数、描述）；可快速打开文档、My Games、Saved Games、Roaming/Local AppData 与游戏安装目录。
+- **本地数据备份**：设置 → 本地数据备份，导出/导入带版本号与格式标记的 JSON；导入预览数量、二次确认、大小/格式校验与失败保护；覆盖游玩时间、评分评价、启动参数、搜索历史与偏好设置。
+
+### 游玩记录与下载
+
+- 自动统计游玩时长、次数、最近游玩；支持识别**从桌面快捷方式或资源管理器外部启动**的已知本地游戏（`source=external`），统一计入时长。游戏运行期间手柄输入自动暂停，退出后恢复。
+- 下载管理页展示进行中/历史任务；支持删除下载记录或未完成任务（不卸载游戏、不删时长与评价）。完成的游戏可一键安装到本地库。
+- 本地详情可在确认后卸载游戏，保留下载历史、游玩时间与评分评价。
+- 下载历史与本地库支撑 5 星评分和文字评价，摘要显示在任务列表中，可随时编辑。
+
+### 手柄与输入
+
+- Xbox 布局手柄完整导航：A 确认、B 返回、X 快捷操作、Y 搜索/虚拟键盘、LB/RB 切换页面、方向键/左摇杆移动焦点、右摇杆滚动等；屏幕底部有提示条。
+- 内置虚拟键盘可用手柄操作；连接/断开手柄自动切换指针/焦点模式。
+- 窗口失焦、最小化或游戏运行期间暂停手柄输入；游戏结束且窗口重新聚焦后自动恢复。
+- 窗口失焦/不可见时降低手柄循环与空闲进程轮询频率，回到前台恢复；活动会话计时仍保持准确。
+
+### 性能
+
+- **商城长列表窗口化**：离视口较远的卡片替换为轻量占位并释放图片与 DOM，滑回时从内存数据即时恢复；可见卡片图片保持加载。该机制不是磁盘图片缓存。
+- 保留 v1.8 的大窗口卡片插画即时加载（不使用原生 `loading="lazy"`），避免滚动时空白/闪烁；本地库卡片悬停时启动图标不抖动。
+
+---
+
+## 截图
+
+公共仓库不包含本地截图目录（避免提交个人游戏库与真实环境画面）。安装后即可查看完整界面；`screenshots/` 是本地开发产物，已列入 `.gitignore`。
+
+---
+
+## 从源码构建
+
+环境要求：Windows 10/11 x64、Node.js ≥ 18（CI 使用 Node 20）、Git；构建安装包还需要 [NSIS 3](https://nsis.sourceforge.io/)（`makensis.exe` 在 PATH 中，或用 `MAKENSIS` 环境变量指定）。
+
+```powershell
+git clone https://github.com/eamonwu68/ode-game-center.git
+cd ode-game-center
+npm install
+npm run check
+```
+
+### 构建界面层（`app.asar`）
+
+`build.mjs` 会以一份**合法获取的 ODE 原始 `app.asar`** 为源，把 `web/` 界面覆盖为新入口、保留原入口为 `legacy.html`，然后生成可部署的 `app.asar` 与 `build-manifest.json`。仓库**不提供**原始 ASAR，也不会自动下载它：
+
+```powershell
+# 使用自己的 ODE 安装中的原始 app.asar（或先备份一份）
+node build.mjs --source-asar "C:\path\to\original\app.asar" --out dist
+# 也可以设置环境变量 ODE_SOURCE_ASAR 后直接运行 node build.mjs
+```
+
+- 依赖：`@electron/asar`（`npm install` 已包含）。`build.mjs` 也兼容从环境变量 `ODE_ASAR_MODULE` 指定该模块。
+- 产物：`dist/app.asar`、`dist/build-manifest.json`；两者都被 `.gitignore` 忽略。
+- 原始 ODE `app.asar` 属第三方程序，请勿将其提交到本仓库或公开分发。
+
+### 构建安装包
+
+```powershell
+node release.mjs --bump patch --notes "本次更新内容"
+# 或沿用当前版本构建：node release.mjs
+```
+
+- `npm install` 会安装 `7zip-bin`，`release.mjs` 从中读取 `7za.exe` 与许可证并打包进安装包；也支持 `ODE_GC_7ZA` 指定解压器路径。
+- 生成物：`release/ODEGameCenter-Setup-<version>.exe`、`latest.json`、`SHA256SUMS.txt`、`RELEASE_NOTES.md`、`release-history.json`。安装包 `.exe` 不提交进 Git，而是上传到 GitHub Releases；元数据和校验清单纳入版本管理。
+- 发布流程、标签规范与 GitHub Release 命令见 [`docs/RELEASING.md`](docs/RELEASING.md)。
+
+### 可选：部署到本机已有 ODE
+
+`deploy.ps1` 是维护者在本机把自己的界面层应用到已有 ODE 安装的脚本，默认目录 `E:\ODE`，会备份原 `app.asar`、关闭并重启 ODE：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy.ps1 -CloseRunning -Restart -AsarPath dist\app.asar
+# 恢复：powershell -ExecutionPolicy Bypass -File deploy.ps1 -Restore -CloseRunning -Restart
+```
+
+普通用户建议直接使用 GitHub Release 的安装包；脚本默认值可按需修改，未使用参数请先阅读 `deploy.ps1`。
+
+---
+
+## 测试
+
+```powershell
+npm run check          # 语法 + JSON 版本/发布元数据一致性，无需 ODE
+```
+
+`tests/` 里的 E2E 用例是 Windows 本机回归，**不会在 GitHub Actions 上运行**：它们需要一份从 ODE 运行时复制的隔离程序目录（`ODE_RUNTIME_EXE`）、隔离的 userData（`ODE_TEST_USERDATA`，脚本会拒绝真实用户目录）以及部分用例所需的假游戏 fixture/联网。完整说明见 [`docs/TESTING.md`](docs/TESTING.md)。
+
+当前 v1.9.0 的本地回归结果（2026-12-26，隔离环境与最终安装包各跑一次）：
+
+| 用例 | 结果 |
+| --- | --- |
+| `tests/v19-features-e2e.mjs`（本地库体检/修复/清理/占用/选项/备份/外部计时/后台降频） | **29 / 29 通过** |
+| `tests/v19-lightbox-store-e2e.mjs`（灯箱缩略图/滚轮/触屏、商城窗口化） | **12 / 12 通过** |
+| `tests/v18-ui-fixes-e2e.mjs`（v1.8 UI 修复回归） | **28 / 28 通过** |
+| `tests/gamepad-e2e.mjs`（Xbox 布局手柄全流程，注入标准映射手柄） | **69 / 69 通过** |
+
+> 真实环境验收记录、截图与本地开发日志含个人路径/游玩数据，因此不进入公共仓库；`verification/`、`screenshots/`、`.local-notes/` 已在 `.gitignore` 中忽略。测试仅使用隔离 profile；**禁止**把 `ODE_TEST_USERDATA` 指向真实用户目录，也不要让 fixture 指向真实游戏文件。
+
+---
+
+## 仓库结构
+
+```text
+.
+├─ web/                    渲染层 UI（无框架，纯 HTML/CSS/JS）
+│  ├─ index.html / app.css / app.js / views.js
+│  ├─ api.js / playtime.js / reviews.js / gamepad.js / update.js / legacy-bridge.js
+│  └─ hls.min.js + hls-LICENSE.txt（hls.js 1.6.14，Apache-2.0）
+├─ tools/
+│  ├─ asar-archive.js      无依赖 ASAR 读写（安装时使用）
+│  ├─ patcher.js           安装时写入界面层、保留 legacy.html、隔离 productName
+│  ├─ bootstrap.ps1        安装核心：下载/校验官方 ODE → 7-Zip 解压 → 应用补丁
+│  ├─ ui-files.mjs         共享界面文件清单与版本脚本生成
+│  └─ check.mjs            仓库语法与版本一致性校验（npm run check）
+├─ installer/
+│  ├─ ODEGameCenter.nsi    NSIS 安装器
+│  ├─ README-install.txt   随安装包交付的说明
+│  └─ ode-baseline.json    官方 ODE 基线版本、SHA-256 与官方入口
+├─ tests/                  本地 Windows 端到端回归用例
+├─ docs/                   测试与发布维护文档
+├─ assets/                 项目图标
+├─ release/                版本元数据（latest.json / history / notes / SHA256SUMS）；安装包只放 GitHub Releases
+├─ build.mjs               构建 app.asar
+├─ release.mjs             版本递增、校验与安装包构建
+├─ deploy.ps1              维护者部署到本机已有 ODE（可选）
+├─ version.json            版本号与构建号唯一来源
+├─ CHANGELOG.md / THIRD_PARTY_NOTICES.md / LICENSE
+└─ .github/workflows/ci.yml
+```
+
+### 数据文件
+
+- `version.json`：`version`（SemVer）、`build`（每次发布递增）、`odeBaseline`、`releaseNotes`、`updateFeedUrl`。
+- `release/latest.json`：最近一次发布的应用名、版本、构建号、说明、Setup 文件名、SHA-256、大小；用于手动检查/在线更新清单。
+- `release/release-history.json`：所有历史版本、构建号、安装包文件名、大小、SHA-256 与发布说明。
+
+---
+
+## 版本管理与发布
+
+- 采用 **[Semantic Versioning](https://semver.org/lang/zh-CN/)**：修复 → `patch`，向后兼容的新功能 → `minor`，不兼容或重大改版 → `major`；`build` 每次发布加一。
+- 每个发布版本对应一个带注释的 Git 标签 **`vX.Y.Z`** 和一个 GitHub Release，Release 资产包含 `ODEGameCenter-Setup-X.Y.Z.exe`、`SHA256SUMS.txt`、`latest.json`。
+- 变更记录见 [`CHANGELOG.md`](CHANGELOG.md)；维护者流程见 [`docs/RELEASING.md`](docs/RELEASING.md)。CI 会对每次 push / pull request 执行 `npm run check`（语法、版本一致性、发布元数据）。
+- Git 中只保存源代码、测试、工具、文档和发布元数据。原始 ODE 文件、构建产物、安装包、截图、真实验证记录不提交。
+
+---
+
+## 已知限制
+
+- 安装包未做商业代码签名；SmartScreen 可能提示未知发布者。
+- 在线自动更新默认未绑定任何更新源；需要发布者自行配置 HTTPS 静态托管或更新清单（见发布文档）。手动下载新版安装包覆盖安装始终可用。
+- 商店、详情媒体、外部启动识别依赖 ODE 自身运行时/接口与网络；不同 ODE 版本行为可能变化，本项目固定的官方基线为 1.7.0。
+- 本项目的界面层不会读取或上传账号密码、Cookie、游玩记录；评分评价、游玩时间、启动参数与偏好都只保存在本机用户目录（除非用户主动导出备份）。
+- 手柄验证使用标准映射的 Xbox 手柄注入测试；未覆盖所有实体手柄/驱动差异。
+
+---
+
+## 第三方与许可证
+
+- 本项目代码采用 [MIT License](LICENSE)。
+- 第三方组件及商标说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)：hls.js（Apache-2.0）、7-Zip（LGPL，随安装包附带许可证）、@electron/asar、playwright-core、7zip-bin。
+- ODE 多功能助手、其原始运行时与界面、游戏截图/封面/名称等归各自权利人所有；本仓库不包含也不授权再分发这些内容。使用本项目即表示你理解它是非官方社区外壳。

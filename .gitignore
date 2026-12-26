@@ -1,0 +1,31 @@
+# ---- local-only development notes and real-environment evidence ----
+/.local-notes/
+/screenshots/
+/verification/
+
+# ---- ODE runtime / proprietary baseline (never redistribute) ----
+/backup/
+*.asar
+/app.asar
+
+# ---- build outputs & dependencies ----
+/dist/
+/dist-*/
+/node_modules/
+/release/.staging/
+*.log
+npm-debug.log*
+coverage/
+*.tsbuildinfo
+
+# ---- release installers are published as GitHub Release assets, not committed ----
+/release/*.exe
+
+# ---- editor/OS clutter ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
+*.local
