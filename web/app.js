@@ -541,8 +541,10 @@
       // isFullScreen() even though setFullScreen resizes it. Drive a real
       // borderless full-display mode explicitly: cover the entire monitor
       // (including the taskbar area) and stay above the shell while active.
+      try { win.show(); win.focus(); } catch (eFocus) { /* optional */ }
       win.setAlwaysOnTop(true, 'screen-saver');
       win.setBounds(target, false);
+      try { if (typeof win.moveTop === 'function') win.moveTop(); } catch (eTop) { /* optional */ }
       borderlessSnapshot = prev;
       state.windowFullScreen = true;
       state.windowMaximized = false;
@@ -2389,8 +2391,6 @@
         event.preventDefault(); closeGlobalSearch(true);
       } else if (document.getElementById('library-search-box') && document.getElementById('library-search-box').classList.contains('open')) {
         event.preventDefault(); closeLibrarySearch(true);
-      } else if (state.windowFullScreen) {
-        event.preventDefault(); toggleFullScreen(false);
       } else if (state.view === 'detail') {
         event.preventDefault(); goBack();
       }

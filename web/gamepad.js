@@ -30,6 +30,7 @@
     rtPrev: false,
     heroMode: null,
     pendingGenreFocus: '',
+    pageMemory: {},
     focusedEl: null,
     savedMainFocusKey: '',
     returnFocusKey: '',
@@ -306,7 +307,12 @@
       const max = Math.max(0, horizontalStrip.scrollWidth - horizontalStrip.clientWidth);
       target = Math.max(0, Math.min(max, target));
       if (Math.abs(target - horizontalStrip.scrollLeft) > 1) {
-        try { horizontalStrip.scrollTo({ left: target, behavior: 'smooth' }); } catch (e) { horizontalStrip.scrollLeft = target; }
+        // Keep focus reveal synchronous: a CSS smooth-scroll animation can
+        // outlive this call and fight the active-tab centering done afterwards.
+        const previousBehavior = horizontalStrip.style.scrollBehavior;
+        horizontalStrip.style.scrollBehavior = 'auto';
+        horizontalStrip.scrollLeft = target;
+        horizontalStrip.style.scrollBehavior = previousBehavior;
       }
     }
     updateHints();
@@ -373,6 +379,26 @@
     }
   }
 
+  function genrePageKey() {
+    return String(state.browse.cat || '5') + '|' + String(state.browse.q || '');
+  }
+
+  function rememberCurrentGenrePage() {
+    if (state.view !== 'browse') return '';
+    const main = document.getElementById('main');
+    const active = document.activeElement;
+    const key = genrePageKey();
+    let focusKey = '';
+    let cardId = '';
+    if (main && active && active !== document.body && main.contains(active)) {
+      focusKey = active.getAttribute ? (active.getAttribute('data-gp-key') || '') : '';
+      const card = active.closest ? active.closest('[data-game-card]') : null;
+      if (card) cardId = card.getAttribute('data-game-id') || '';
+    }
+    GP.pageMemory[key] = { key: focusKey, cardId: cardId, scrollTop: main ? main.scrollTop : 0 };
+    return key;
+  }
+
   function afterMainRender(options) {
     if (!GP.ready || GP.inputMode !== 'gamepad' || GP.vkFlag || GP.helpOpen || state.modal) return;
     const scope = document.getElementById('main');
@@ -381,12 +407,42 @@
     assignKeys(scope);
     if (state.view === 'browse' && GP.pendingGenreFocus) {
       const wanted = String(GP.pendingGenreFocus);
-      GP.pendingGenreFocus = '';
-      GP.savedMainFocusKey = '';
+      const b = state.browse;
+      const q = String(b.q || '');
+      const routeKey = String(b.cat || '5') + '|' + q;
+      const expectedLoadKey = String(b.cat || '5') + '|' + q + '|' + normalizeRanking(b.ranking);
+      const loaded = !b.loading && String(b.loadedKey || '') === expectedLoadKey && b.list.length > 0;
+      if (String(b.cat || '5') !== wanted) return;
       let genreTarget = null;
       Array.prototype.forEach.call(scope.querySelectorAll('.genre-tile'), function (tile) {
         if (!genreTarget && tile.getAttribute('data-cat') === wanted) genreTarget = tile;
       });
+      GP.savedMainFocusKey = '';
+      if (!loaded) {
+        // The route is still loading (or this is the intermediate render before
+        // loadBrowse clears the previous list). Keep the pending restore for the
+        // final render, but focus the newly active tab meanwhile for visible focus.
+        if (genreTarget) { focusElement(genreTarget); centerGenreTile(genreTarget); }
+        return;
+      }
+      GP.pendingGenreFocus = '';
+      const memory = GP.pageMemory[routeKey];
+      if (memory) {
+        let restored = null;
+        if (memory.key) restored = findByKey(scope, memory.key);
+        if (!restored && memory.cardId) {
+          Array.prototype.forEach.call(scope.querySelectorAll('[data-game-card]'), function (card) {
+            if (!restored && String(card.getAttribute('data-game-id')) === String(memory.cardId)) restored = card;
+          });
+        }
+        if (restored) {
+          scope.scrollTop = Math.max(0, Math.min(scope.scrollHeight, Number(memory.scrollTop) || 0));
+          focusElement(restored);
+          if (restored.classList && restored.classList.contains('genre-tile')) centerGenreTile(restored);
+          updateHints();
+          return;
+        }
+      }
       if (genreTarget) {
         focusElement(genreTarget);
         centerGenreTile(genreTarget);
@@ -776,6 +832,7 @@
       return;
     }
     const topSearchOpen = !!(document.getElementById('top-search') && document.getElementById('top-search').classList.contains('open'));
+    if (state.view === 'browse' && !state.modal) rememberCurrentGenrePage();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
     if (topSearchOpen) return;
     if (state.view === 'browse' && !state.modal) {
@@ -1376,10 +1433,12 @@
       if (ltEdge) rotateHero(-1);
     } else if (storeMode) {
       if (rtEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
+        rememberCurrentGenrePage();
         const target = window.__epicOde.cycleStoreGenre(1);
         if (target) { GP.pendingGenreFocus = String(target); haptic('light'); }
       }
       if (ltEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
+        rememberCurrentGenrePage();
         const target = window.__epicOde.cycleStoreGenre(-1);
         if (target) { GP.pendingGenreFocus = String(target); haptic('light'); }
       }

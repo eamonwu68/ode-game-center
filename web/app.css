@@ -2057,6 +2057,27 @@ body.gamepad-mode .detail-page > .detail-back-btn.gp-focused { position: fixed; 
 @media (max-width: 1100px) {
   .detail-side-col #packages.install-packages-card h2 { font-size: 17px; }
 }
+
+/* ---------- v1.12: icon-only contextual gamepad key hints beside page/genre/ranking switchers ---------- */
+.gp-ctx-hint {
+  display: none; align-items: center; justify-content: center; flex: 0 0 auto; white-space: nowrap;
+  pointer-events: none; -webkit-app-region: no-drag;
+}
+body.gamepad-mode .gp-ctx-hint { display: inline-flex; }
+.gp-ctx-hint .gp-glyph { height: 21px; min-width: 27px; padding: 0 6px; font-size: 9px; }
+.gp-ctx-hint .gp-glyph.y { background: var(--gp-yellow); color: #1b1a07; }
+.gp-page-key { margin: 0 3px; }
+.gp-rail-key { margin: 0 1px; }
+.gp-rank-hint { margin-right: 4px; padding-right: 7px; border-right: 1px solid rgba(255, 255, 255, 0.16); }
+
+/* v1.12: page title sits under the genre tabs, sharing a row with the ranking tabs */
+.browse-sort-row.browse-title-sort-row {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 10px 18px; margin-top: 4px;
+}
+.browse-title-sort-row .browse-title-row { margin-top: 0; align-items: baseline; gap: 10px; }
+.browse-title-sort-row .browse-title-row h1 { font-size: 31px; line-height: 1.12; }
+.browse-title-sort-row .rank-tabs { flex: 0 0 auto; margin-left: auto; }
 @media (min-width: 1600px) {
   .lightbox-modal img.lightbox-main-img { max-height: calc(100vh - 190px); }
   .lightbox-thumb { width: 112px; height: 63px; }

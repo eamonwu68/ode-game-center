@@ -21,8 +21,10 @@ function buildTopbarShell() {
       '</button>' +
       '<div class="topbar-nav-zone">' +
         '<nav class="topnav" aria-label="主导航">' +
+          '<span class="gp-ctx-hint gp-page-key" aria-hidden="true"><span class="gp-glyph gp-pill">LB</span></span>' +
           '<button type="button" class="topnav-item" data-action="nav" data-nav="store" data-route="store">' + icon('store', 15) + '<span>商城</span></button>' +
           '<button type="button" class="topnav-item" data-action="nav" data-nav="library" data-route="library">' + icon('library', 15) + '<span>库</span> <span id="nav-library-count" class="topnav-count">0</span></button>' +
+          '<span class="gp-ctx-hint gp-page-key" aria-hidden="true"><span class="gp-glyph gp-pill">RB</span></span>' +
         '</nav>' +
         '<div class="top-search" id="top-search">' +
           '<form id="global-search-form" class="search-box" role="search" autocomplete="off">' +
@@ -206,6 +208,7 @@ function renderGenreRail(categories, options) {
   const activeId = opts.activeId != null ? String(opts.activeId) : '';
   const keep = opts.keepSearch ? ' data-keep-search="1"' : '';
   let html = '<div class="genre-rail-wrap">' +
+    '<span class="gp-ctx-hint gp-rail-key" aria-hidden="true"><span class="gp-glyph gp-pill">LT</span></span>' +
     '<button type="button" class="rail-btn prev" data-action="scroll-genre-rail" data-dir="-1" data-gp-skip="1" title="向左" aria-label="向左滚动类型">' + icon('chevron-left', 18) + '</button>' +
     '<div class="genre-rail' + (opts.activeId != null ? ' has-active' : '') + '" tabindex="-1"' + (opts.activeId != null ? ' data-center-active="1"' : '') + '>';
   if (opts.includeAll) {
@@ -224,12 +227,14 @@ function renderGenreRail(categories, options) {
     '</button>';
   });
   return html + '</div>' +
-    '<button type="button" class="rail-btn next" data-action="scroll-genre-rail" data-dir="1" data-gp-skip="1" title="向右" aria-label="向右滚动类型">' + icon('chevron-right', 18) + '</button></div>';
+    '<button type="button" class="rail-btn next" data-action="scroll-genre-rail" data-dir="1" data-gp-skip="1" title="向右" aria-label="向右滚动类型">' + icon('chevron-right', 18) + '</button>' +
+    '<span class="gp-ctx-hint gp-rail-key" aria-hidden="true"><span class="gp-glyph gp-pill">RT</span></span></div>';
 }
 
 function renderRankingTabs() {
   const active = normalizeRanking(state.ranking);
-  return '<div class="rank-tabs" role="group" aria-label="排序">' + RANKING_OPTIONS.map(function (o) {
+  return '<div class="rank-tabs" role="group" aria-label="排序">' +
+    '<span class="gp-ctx-hint gp-rank-hint" aria-hidden="true"><span class="gp-glyph y">Y</span></span>' + RANKING_OPTIONS.map(function (o) {
     const on = o.value === active;
     return '<button type="button" class="rank-tab' + (on ? ' active' : '') + (o.value ? ' hot' : '') + '" data-action="set-online-ranking" data-ranking="' + esc(o.value) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
       (o.value ? icon('fire', 12) : '') + esc(o.label) + '</button>';
@@ -366,9 +371,11 @@ function renderBrowsePage() {
   }
   return '<div class="browse-page">' +
     '<div class="browse-head">' +
-      '<div class="browse-title-row"><h1>' + esc(title) + '</h1>' + (!b.loading ? '<span class="result-count">' + formatCount(b.total) + '</span>' : '') + '</div>' +
       renderGenreRail(cats, { activeId: b.cat || '5', includeAll: true, keepSearch: true }) +
-      '<div class="browse-sort-row">' + renderRankingTabs() + '</div>' +
+      '<div class="browse-sort-row browse-title-sort-row">' +
+        '<div class="browse-title-row"><h1>' + esc(title) + '</h1>' + (!b.loading ? '<span class="result-count">' + formatCount(b.total) + '</span>' : '') + '</div>' +
+        renderRankingTabs() +
+      '</div>' +
     '</div>' +
     '<div class="browse-body">' +
       body +

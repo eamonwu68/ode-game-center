@@ -2,7 +2,7 @@
 /**
  * v1.10 features regression (Windows, isolated ODE runtime/profile required):
  *  - true borderless fullscreen: window covers the whole display (including taskbar area),
- *    stays above the shell, updates UI state, restores bounds/maximized state on F11/Esc/button.
+ *    stays above the shell, updates UI state, restores bounds/maximized state on F11/View/titlebar button.
  *  - LT/RT triggers: switch game-type pages in Store/Browse; switch local hero cover in Library
  *    (also while scrolled down); analog triggers are edge-triggered (holding does not repeat).
  *  - no native loading="lazy" on local library covers or detail gallery screenshots; images load
@@ -101,10 +101,10 @@ async function main() {
   await page.keyboard.press('F11');
   await page.waitForFunction(() => __epicOde.state.windowFullScreen === true, null, { timeout: 6000 });
   await page.waitForTimeout(500);
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('F11');
   await page.waitForFunction(() => __epicOde.state.windowFullScreen === false, null, { timeout: 6000 });
   await page.waitForTimeout(500);
-  check('F11 also enters fullscreen and Escape exits it; bounds are restored', (await getWin()).bounds.width === initial.bounds.width && (await getWin()).bounds.height === initial.bounds.height, (await getWin()).bounds);
+  check('F11 also enters fullscreen and F11 exits it; bounds are restored', (await getWin()).bounds.width === initial.bounds.width && (await getWin()).bounds.height === initial.bounds.height, (await getWin()).bounds);
   // Maximize -> fullscreen -> exit should return to a maximized work-area window.
   await page.evaluate(() => document.getElementById('win-max-btn').click());
   await page.waitForFunction(() => __epicOde.state.windowMaximized === true, null, { timeout: 6000 });
@@ -238,10 +238,10 @@ async function main() {
   gallery = await page.evaluate(() => ({ count: document.querySelectorAll('.detail-page .gallery-item img').length, loaded: Array.from(document.querySelectorAll('.detail-page .gallery-item img')).filter(i => i.complete && i.naturalWidth > 0).length, lazyAttrs: Array.from(document.querySelectorAll('.detail-page .gallery-item img')).filter(i => i.hasAttribute('loading')).length, globalLazy: document.querySelectorAll('img[loading="lazy"]').length, view: __epicOde.state.view, full: __epicOde.state.windowFullScreen }));
   check('in borderless fullscreen all detail gallery screenshots load eagerly (no loading="lazy" attributes anywhere)', gallery.count >= 3 && gallery.loaded === gallery.count && gallery.lazyAttrs === 0 && gallery.globalLazy === 0 && gallery.view === 'detail' && gallery.full === true, gallery);
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v110-fullscreen-gallery.png') });
-  await page.keyboard.press('Escape');
+  await page.keyboard.press('F11');
   await page.waitForFunction(() => __epicOde.state.windowFullScreen === false, null, { timeout: 6000 });
   await page.waitForTimeout(600);
-  check('Escape in fullscreen exits fullscreen (bounds restored) even on a detail page', (await getWin()).bounds.width === initial.bounds.width && (await getWin()).bounds.height === initial.bounds.height, (await getWin()).bounds);
+  check('F11 in fullscreen exits fullscreen (bounds restored) even on a detail page', (await getWin()).bounds.width === initial.bounds.width && (await getWin()).bounds.height === initial.bounds.height, (await getWin()).bounds);
 
   /* ---------- 4. BrowserWindow icon override ---------- */
   const hwnd = await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows().find(x => String(x.getTitle()).includes('ODE')) || BrowserWindow.getAllWindows()[0]; return w.getNativeWindowHandle().readBigUInt64LE(0).toString(); });
