@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/**
+ * v1.11 features regression (Windows, isolated ODE runtime/profile; requires network for Store/detail):
+ *  1. Unified Store: /store is a legacy alias to #/browse "全部游戏"; All + each genre share one page template.
+ *  2. RT/LT switches genre pages with focus on the new active tab, visible/centered in the horizontal rail.
+ *  3. Y cycles ranking filters (最新 → 周热度 → 全部热度 → 最新) on Store/category pages; no VK/search from Y.
+ *  4. View toggles borderless fullscreen/windowed; help moved to Settings → 手柄按键说明.
+ *  5. Online detail "安装包" section lives in the right column (aside), not at the bottom of the main column.
+ * Defaults: ODE_RUNTIME_EXE=E:/GameTools/epic-ode-dev/runtime/ODE 多功能助手.exe,
+ *           ODE_TEST_USERDATA=E:/GameTools/epic-ode-dev/userdata. Never target a real profile.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
+const require = createRequire(import.meta.url);
+const { _electron: electron } = require(process.env.PLAYWRIGHT_CORE || path.join(ROOT, '..', 'moondeck', 'node_modules', 'playwright-core'));
+const exe = process.env.ODE_RUNTIME_EXE || 'E:/GameTools/epic-ode-dev/runtime/ODE 多功能助手.exe';
+const userData = process.env.ODE_TEST_USERDATA || 'E:/GameTools/epic-ode-dev/userdata';
+const results = [];
+function check(name, pass, extra) {
+  results.push({ name, pass: !!pass, extra: extra === undefined ? '' : extra });
+  console.log((pass ? 'PASS ' : 'FAIL ') + name + (extra !== undefined ? ' :: ' + JSON.stringify(extra) : ''));
+  if (!pass) throw new Error('Check failed: ' + name);
+}
+async function main() {
+  if (/Roaming[\\/]+ODE 多功能助手/i.test(userData)) throw new Error('Refusing to run against the real ODE profile');
+  if (!fs.existsSync(exe)) throw new Error('ODE test executable not found: ' + exe);
+  const env = Object.assign({}, process.env); delete env.ELECTRON_RUN_AS_NODE;
+  const app = await electron.launch({ executablePath: exe, args: ['--user-data-dir=' + userData], env, timeout: 30000 });
+  const page = await app.firstWindow({ timeout: 30000 });
+  const errors = []; page.on('pageerror', e => errors.push('PAGE ' + (e.stack || e))); page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
+  await page.waitForFunction(() => window.__epicOde && __epicOde.state.booted && __epicOde.state.libraryLoaded && __epicOde.state.view === 'library', null, { timeout: 20000 });
+  await page.waitForTimeout(700);
+  await page.context().addInitScript(function mockXboxGamepad() {
+    const pad = { connected: false, buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), axes: [0, 0, 0, 0] };
+    window.__mockPad = { connect() { pad.connected = true; }, disconnect() { pad.connected = false; }, setButton(i, pressed, value) { pad.buttons[i] = { pressed: !!pressed || (value || 0) > 0.5, value: value !== undefined ? value : (pressed ? 1 : 0) }; }, setAxis(i, v) { pad.axes[i] = v; } };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: function () { const snapshot = { index: 0, id: 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', connected: pad.connected, mapping: 'standard', timestamp: performance.now(), buttons: pad.buttons.map(b => ({ pressed: b.pressed, value: b.value })), axes: pad.axes.slice(), vibrationActuator: { playEffect: () => Promise.resolve('complete') } }; return pad.connected ? [snapshot, null, null, null] : [null, null, null, null]; } });
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__epicOde && __epicOde.state.booted && __epicOde.state.libraryLoaded, null, { timeout: 20000 });
+  await page.waitForTimeout(700);
+  const getWin = () => app.evaluate(({ BrowserWindow, screen }) => { const w = BrowserWindow.getAllWindows().find(x => String(x.getTitle()).includes('ODE')) || BrowserWindow.getAllWindows()[0]; const b = w.getBounds(); const d = screen.getDisplayMatching(b); return { bounds: b, display: d.bounds, workArea: d.workArea, top: w.isAlwaysOnTop(), max: w.isMaximized() }; });
+  const press = async (idx, holdMs, restMs) => { await page.evaluate(i => window.__mockPad.setButton(i, false, 1), idx); await page.waitForTimeout(holdMs === undefined ? 75 : holdMs); await page.evaluate(i => window.__mockPad.setButton(i, false, 0), idx); await page.waitForTimeout(restMs === undefined ? 200 : restMs); };
+  const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, START: 9 };
+  const waitView = (view, timeout) => page.waitForFunction(v => __epicOde.state.view === v, view, { timeout: timeout || 15000 });
+  const waitBrowse = () => page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && !!document.querySelector('.browse-page .game-card'), null, { timeout: 25000 });
+
+  /* ---------- 1. unified Store: All is the first page, no separate Store home ---------- */
+  await page.evaluate(() => __epicOde.navigate('/browse'));
+  await waitView('browse'); await waitBrowse();
+  await page.waitForTimeout(450);
+  const allPage = await page.evaluate(() => ({ view: __epicOde.state.view, cat: __epicOde.state.browse.cat, hash: location.hash, title: (document.querySelector('.browse-title-row h1') || {}).innerText || '', activeGenre: (document.querySelector('.genre-tile.active') || {}).getAttribute ? document.querySelector('.genre-tile.active').getAttribute('data-cat') : '', genreCount: document.querySelectorAll('.browse-head .genre-tile').length, rankingTabs: Array.from(document.querySelectorAll('.rank-tab')).map(t => t.innerText.trim()), oldStore: !!document.querySelector('.store-page'), oldMasthead: /按类型|在线游戏/.test(document.body.innerText), activeNav: (document.querySelector('.topnav-item.active') || {}).getAttribute ? document.querySelector('.topnav-item.active').getAttribute('data-nav') : '', pageClass: document.querySelector('.browse-page') ? 'browse-page' : '' }));
+  check('Store opens directly on the unified 全部游戏 page (All tile active, ranking tabs, no separate home/masthead)', allPage.view === 'browse' && allPage.cat === '5' && allPage.title === '全部游戏' && allPage.activeGenre === '5' && allPage.genreCount >= 3 && allPage.rankingTabs.join('|') === '最新|周热度|全部热度' && allPage.oldStore === false && allPage.oldMasthead === false && allPage.activeNav === 'store' && allPage.pageClass === 'browse-page', allPage);
+  await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-all-games-page.png') });
+  await page.evaluate(() => __epicOde.navigate('/store'));
+  await page.waitForFunction(() => location.hash === '#/browse' && __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && !!document.querySelector('.browse-page .game-card'), null, { timeout: 25000 });
+  await page.waitForTimeout(500);
+  const legacyAlias = await page.evaluate(() => ({ hash: location.hash, view: __epicOde.state.view, cat: __epicOde.state.browse.cat, title: (document.querySelector('.browse-title-row h1') || {}).innerText || '', activeGenre: (document.querySelector('.genre-tile.active') || {}).getAttribute ? document.querySelector('.genre-tile.active').getAttribute('data-cat') : '', oldStore: !!document.querySelector('.store-page'), oldStoreSkeleton: !!document.querySelector('.skeleton-card.store-page, .store-page .skeleton-card') }));
+  check('legacy #/store is only an alias to #/browse 全部游戏 and never renders the old Store home', legacyAlias.hash === '#/browse' && legacyAlias.view === 'browse' && legacyAlias.cat === '5' && legacyAlias.title === '全部游戏' && legacyAlias.activeGenre === '5' && legacyAlias.oldStore === false && legacyAlias.oldStoreSkeleton === false, legacyAlias);
+
+  /* ---------- connect mock Xbox pad; default focus is the active All genre tab ---------- */
+  await page.evaluate(() => window.__mockPad.connect());
+  await page.waitForFunction(() => GamepadUI.getStatus().connected === true && GamepadUI.getStatus().inputMode === 'gamepad', null, { timeout: 6000 });
+  await page.waitForTimeout(600);
+  const focusInfo = () => page.evaluate(() => {
+    const active = document.activeElement; const tile = active && active.closest ? active.closest('.genre-tile') : null; const rail = document.querySelector('.genre-rail');
+    const ar = tile ? tile.getBoundingClientRect() : null; const rr = rail ? rail.getBoundingClientRect() : null; const tr = document.querySelector('.topbar') ? document.querySelector('.topbar').getBoundingClientRect() : null;
+    return { activeStyle: active && active.getAttribute ? active.getAttribute('data-cat') : '', activeClass: active && active.className ? String(active.className) : '', isActiveTile: !!(tile && tile.classList.contains('active') && tile.classList.contains('gp-focused')), tileCat: tile ? tile.getAttribute('data-cat') : '', tileName: tile ? (tile.querySelector('.genre-name') || {}).innerText : '', rail: rr ? { left: rr.left, right: rr.right, top: rr.top, bottom: rr.bottom, scrollLeft: rail.scrollLeft, scrollWidth: rail.scrollWidth, clientWidth: rail.clientWidth } : null, tileRect: ar ? { left: ar.left, right: ar.right, top: ar.top, bottom: ar.bottom } : null, inRail: !!(ar && rr && ar.left >= rr.left - 1 && ar.right <= rr.right + 1 && ar.top >= rr.top - 8 && ar.bottom <= rr.bottom + 8), inViewport: !!(ar && ar.top >= (tr ? tr.bottom - 2 : 0) && ar.bottom <= innerHeight && ar.left >= 0 && ar.right <= innerWidth), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() };
+  });
+  const initialFocus = await focusInfo();
+  check('with a controller connected, the active 全部游戏 tab is focused and visible in the rail', initialFocus.isActiveTile && initialFocus.tileCat === '5' && initialFocus.inRail && initialFocus.inViewport, initialFocus);
+
+  /* ---------- 2. RT/LT genre switching with correct visible focus ---------- */
+  const tiles = await page.evaluate(() => Array.from(document.querySelectorAll('.genre-rail .genre-tile')).map(t => ({ cat: t.getAttribute('data-cat'), name: (t.querySelector('.genre-name') || {}).innerText.trim() })));
+  check('the unified genre rail lists 全部类型 plus at least 5 game types', tiles.length >= 6 && tiles[0].cat === '5' && /全部类型/.test(tiles[0].name), tiles.slice(0, 4));
+  let expected = 0;
+  const stepGenre = async (dir, holdMs, restMs) => {
+    expected = (expected + dir + tiles.length) % tiles.length;
+    await press(dir > 0 ? BTN.RT : BTN.LT, holdMs, restMs);
+    await page.waitForFunction(({ cat, loading }) => __epicOde.state.view === 'browse' && __epicOde.state.browse.cat === cat && !__epicOde.state.browse.loading && !!document.querySelector('.genre-tile.active[data-cat="' + cat + '"]'), { cat: tiles[expected].cat, loading: false }, { timeout: 20000 });
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await page.waitForTimeout(230);
+    return focusInfo();
+  };
+  let f = await stepGenre(1);
+  check('RT on 全部游戏 moves to the next game-type page and keeps focus on the new active tab', f.tileCat === tiles[expected].cat && f.isActiveTile && f.tileName === tiles[expected].name && f.inRail && f.inViewport && /LT RT 切换类型/.test(f.hints) && /Y 热度/.test(f.hints), { expected: tiles[expected], focus: f });
+  await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-genre-focus.png') });
+  let allFocusOk = f.isActiveTile && f.inRail && f.inViewport;
+  for (let i = 0; i < 5; i += 1) { f = await stepGenre(1, 90, 160); allFocusOk = allFocusOk && f.isActiveTile && f.tileCat === tiles[expected].cat && f.inRail && f.inViewport; }
+  check('repeated RT through off-screen types keeps the focused active tab visible inside the horizontally scrolled rail (no hidden focus)', allFocusOk && expected === 6, { expectedIndex: expected, cat: f.tileCat, railScroll: f.rail && f.rail.scrollLeft, tileRect: f.tileRect, rail: f.rail });
+  // holding RT advances exactly one tab
+  const beforeHold = expected; f = await stepGenre(1, 620, 280); await page.waitForTimeout(350);
+  const holdState = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat'), focus: document.activeElement && document.activeElement.getAttribute('data-cat') }));
+  check('holding RT switches only one type tab and leaves focus on that tab', expected === beforeHold + 1 && holdState.cat === tiles[expected].cat && holdState.focus === tiles[expected].cat, { expected: tiles[expected], state: holdState });
+  // LT back one, then continue to All, then wrap to last with LT
+  f = await stepGenre(-1); let backOk = f.isActiveTile && f.tileCat === tiles[expected].cat && f.inRail && f.inViewport;
+  while (expected !== 0) { f = await stepGenre(-1, 80, 130); backOk = backOk && f.isActiveTile && f.tileCat === tiles[expected].cat && f.inRail && f.inViewport; }
+  check('LT returns through previous types to 全部游戏 with visible active-tab focus at each step', backOk && expected === 0 && f.tileCat === '5', { cat: f.tileCat, railScroll: f.rail && f.rail.scrollLeft });
+  f = await stepGenre(-1);
+  check('LT from 全部游戏 wraps to the last game type and scrolls the rail so the focused tab is fully visible', expected === tiles.length - 1 && f.tileCat === tiles[tiles.length - 1].cat && f.isActiveTile && f.inRail && f.inViewport && f.rail.scrollLeft > 0, { cat: f.tileCat, left: f.tileRect && f.tileRect.left, rail: f.rail });
+  f = await stepGenre(1);
+  check('RT from the last type wraps back to 全部游戏 and restores visible focus there', expected === 0 && f.tileCat === '5' && f.isActiveTile && f.inRail && f.inViewport, { cat: f.tileCat, rail: f.rail });
+
+  /* ---------- 3. Y cycles ranking pages instead of opening search ---------- */
+  f = await stepGenre(1); // stay on first category so ranking must preserve the chosen type
+  const catBeforeRanking = tiles[expected].cat;
+  const rank0 = await page.evaluate(() => ({ ranking: __epicOde.state.browse.ranking, active: (document.querySelector('.rank-tab.active') || {}).innerText || '', vk: !!document.getElementById('gp-vk-layer'), searchOpen: !!document.getElementById('top-search') && document.getElementById('top-search').classList.contains('open') }));
+  await press(BTN.Y);
+  await page.waitForFunction(() => __epicOde.state.browse.ranking === 'views_week' && !__epicOde.state.browse.loading && (document.querySelector('.rank-tab.active') || {}).innerText && document.querySelector('.rank-tab.active').innerText.trim() === '周热度', null, { timeout: 20000 });
+  await page.waitForTimeout(300);
+  const rank1 = await page.evaluate(() => ({ ranking: __epicOde.state.browse.ranking, active: document.querySelector('.rank-tab.active').innerText.trim(), cat: __epicOde.state.browse.cat, vk: !!document.getElementById('gp-vk-layer'), searchOpen: document.getElementById('top-search').classList.contains('open'), cards: document.querySelectorAll('.browse-page .game-card').length, hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim(), focus: (document.activeElement || {}).getAttribute ? document.activeElement.getAttribute('data-cat') : '' }));
+  check('Y switches 最新 → 周热度 on the current type page, does not open search/VK, keeps the type, and hint says Y 热度', rank0.ranking === '' && rank1.ranking === 'views_week' && rank1.active === '周热度' && rank1.cat === catBeforeRanking && rank1.vk === false && rank1.searchOpen === false && rank1.cards >= 1 && /Y 热度/.test(rank1.hints), { before: rank0, after: rank1 });
+  await press(BTN.Y);
+  await page.waitForFunction(() => __epicOde.state.browse.ranking === 'views_total' && !__epicOde.state.browse.loading && document.querySelector('.rank-tab.active') && document.querySelector('.rank-tab.active').innerText.trim() === '全部热度', null, { timeout: 20000 });
+  const rank2 = await page.evaluate(() => ({ ranking: __epicOde.state.browse.ranking, active: document.querySelector('.rank-tab.active').innerText.trim(), cat: __epicOde.state.browse.cat }));
+  await press(BTN.Y);
+  await page.waitForFunction(() => __epicOde.state.browse.ranking === '' && !__epicOde.state.browse.loading && document.querySelector('.rank-tab.active') && document.querySelector('.rank-tab.active').innerText.trim() === '最新', null, { timeout: 20000 });
+  const rank3 = await page.evaluate(() => ({ ranking: __epicOde.state.browse.ranking, active: document.querySelector('.rank-tab.active').innerText.trim(), cat: __epicOde.state.browse.cat }));
+  check('Y continues 周热度 → 全部热度 → 最新 and preserves the selected game type', rank1.ranking === 'views_week' && rank2.ranking === 'views_total' && rank2.active === '全部热度' && rank2.cat === catBeforeRanking && rank3.ranking === '' && rank3.active === '最新' && rank3.cat === catBeforeRanking, { rank2, rank3 });
+
+  /* ---------- 4. View toggles fullscreen; help lives in Settings ---------- */
+  const winBefore = await getWin();
+  const viewEdge0 = await page.evaluate(() => ({ full: __epicOde.state.windowFullScreen, help: !!document.getElementById('gp-help-layer'), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
+  await press(BTN.VIEW);
+  await page.waitForFunction(() => __epicOde.state.windowFullScreen === true, null, { timeout: 6000 });
+  await page.waitForTimeout(500);
+  const viewFull = await page.evaluate(() => ({ full: __epicOde.state.windowFullScreen, help: !!document.getElementById('gp-help-layer'), vk: !!document.getElementById('gp-vk-layer'), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim(), title: document.getElementById('win-full-btn').title }));
+  const winFull = await getWin();
+  check('View (⧉) enters borderless fullscreen (no help overlay) and its hint changes to 窗口', viewEdge0.full === false && viewEdge0.help === false && /⧉ 全屏/.test(viewEdge0.hints) && viewFull.full === true && viewFull.help === false && viewFull.vk === false && /⧉ 窗口/.test(viewFull.hints) && winFull.bounds.width === winFull.display.width && winFull.bounds.height === winFull.display.height && winFull.top === true, { before: viewEdge0, full: viewFull, bounds: winFull.bounds });
+  await press(BTN.VIEW);
+  await page.waitForFunction(() => __epicOde.state.windowFullScreen === false, null, { timeout: 6000 });
+  await page.waitForTimeout(500);
+  const viewBack = await page.evaluate(() => ({ full: __epicOde.state.windowFullScreen, help: !!document.getElementById('gp-help-layer'), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
+  const winBack = await getWin();
+  check('View again restores the previous window mode/bounds without opening help', viewBack.full === false && viewBack.help === false && /⧉ 全屏/.test(viewBack.hints) && winBack.bounds.width === winBefore.bounds.width && winBack.bounds.height === winBefore.bounds.height && winBack.top === false, { state: viewBack, bounds: winBack.bounds, before: winBefore.bounds });
+  // View no longer opens the help overlay directly; help is reachable from Settings.
+  await press(BTN.START);
+  await page.waitForFunction(() => __epicOde.state.modal && __epicOde.state.modal.type === 'settings' && !!document.querySelector('.settings-modal'), null, { timeout: 6000 });
+  const settingsHelpBtn = await page.evaluate(() => { const b = Array.from(document.querySelectorAll('.settings-modal button')).find(x => x.getAttribute('data-action') === 'open-gamepad-help'); return b ? { text: b.innerText.trim(), present: true } : { present: false }; });
+  await page.evaluate(() => document.querySelector('.settings-modal [data-action="open-gamepad-help"]').click());
+  await page.waitForFunction(() => !!document.getElementById('gp-help-layer'), null, { timeout: 6000 });
+  await page.waitForTimeout(250);
+  const helpInfo = await page.evaluate(() => { const rows = Array.from(document.querySelectorAll('#gp-help-layer .gp-map-row')).map(r => r.innerText.replace(/\s+/g, ' ').trim()); return { rows, tip: (document.querySelector('#gp-help-layer .gp-help-tip') || {}).innerText || '', settingsBehind: __epicOde.state.modal && __epicOde.state.modal.type === 'settings' }; });
+  check('Settings has a 手柄按键说明 entry that opens the updated help overlay', settingsHelpBtn.present === true && /手柄按键说明/.test(settingsHelpBtn.text) && /Y 切换热度筛选/.test(helpInfo.rows.join(' | ')) && /⧉ 全屏 \/ 窗口/.test(helpInfo.rows.join(' | ')) && /手柄说明/.test(helpInfo.tip) && !/⧉ 本说明/.test(helpInfo.rows.join(' | ')) && helpInfo.settingsBehind === true, { button: settingsHelpBtn.text, rows: helpInfo.rows.slice(4, 8), tip: helpInfo.tip.slice(0, 100) });
+  await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-help-in-settings.png') });
+  await press(BTN.B);
+  await page.waitForFunction(() => !document.getElementById('gp-help-layer') && __epicOde.state.modal && __epicOde.state.modal.type === 'settings', null, { timeout: 5000 });
+  await press(BTN.B);
+  await page.waitForFunction(() => !__epicOde.state.modal, null, { timeout: 5000 });
+  check('B closes help back to Settings and B again closes Settings', true, 'closed');
+
+  // Y in Library no longer opens search / VK.
+  await page.evaluate(() => __epicOde.navigate('/library'));
+  await waitView('library'); await page.waitForTimeout(500);
+  await press(BTN.Y);
+  await page.waitForTimeout(350);
+  const libY = await page.evaluate(() => ({ view: __epicOde.state.view, vk: !!document.getElementById('gp-vk-layer'), modal: __epicOde.state.modal ? __epicOde.state.modal.type : null, searchOpen: !!document.getElementById('top-search') && document.getElementById('top-search').classList.contains('open'), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
+  check('Y in the Library is no longer a search shortcut (no VK/search/modal; Y hint removed)', libY.view === 'library' && libY.vk === false && libY.modal === null && libY.searchOpen === false && !/\bY\b/.test(libY.hints), libY);
+
+  /* ---------- 5. online detail: packages/install section in the right column ---------- */
+  await page.evaluate(() => __epicOde.navigate('/browse'));
+  await waitView('browse'); await waitBrowse(); await page.waitForTimeout(400);
+  const ids = await page.evaluate(() => __epicOde.state.browse.list.slice(0, 10).map(g => String(g.id)));
+  let detailId = ''; let pkgCount = 0;
+  for (const id of ids) {
+    await page.evaluate(id => __epicOde.openGameById(id), id);
+    try { await page.waitForFunction(id => { const d = __epicOde.state.detail; return __epicOde.state.view === 'detail' && d.mode === 'online' && String(d.id) === String(id) && !d.loading && !!document.querySelector('.detail-page'); }, id, { timeout: 20000 }); } catch (e) { continue; }
+    await page.waitForTimeout(350);
+    pkgCount = await page.evaluate(() => document.querySelectorAll('.detail-page #packages .package-row').length);
+    if (pkgCount > 0) { detailId = id; break; }
+    await page.evaluate(() => __epicOde.navigate('/browse'));
+    await page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && !!document.querySelector('.browse-page .game-card'), null, { timeout: 20000 });
+    await page.waitForTimeout(250);
+  }
+  check('opened an online detail that has install packages', !!detailId && pkgCount > 0, { detailId, pkgCount });
+  const detailLayout = await page.evaluate(() => {
+    const side = document.querySelector('.detail-side-col'); const mainCol = document.querySelector('.detail-main-col'); const pkgs = document.querySelector('#packages');
+    const sr = side.getBoundingClientRect(); const mr = mainCol.getBoundingClientRect(); const pr = pkgs.getBoundingClientRect(); const info = side.querySelector('.info-card'); const ir = info.getBoundingClientRect();
+    return { id: __epicOde.state.detail.id, title: (document.querySelector('.detail-titles h1') || {}).innerText || '', inSide: !!(side && pkgs && side.contains(pkgs)), inMain: !!(mainCol && pkgs && mainCol.contains(pkgs)), sideFirstChild: !!(side && pkgs && side.firstElementChild === pkgs), packageRows: pkgs.querySelectorAll('.package-row').length, installButtons: pkgs.querySelectorAll('[data-action="open-install"]').length, heading: (pkgs.querySelector('h2') || {}).innerText.replace(/\s+/g, ' ').trim(), mainSections: Array.from(mainCol.querySelectorAll('.content-section h2')).map(h => h.innerText.trim()), duplicateIds: document.querySelectorAll('#packages').length, geometry: { mainRight: Math.round(mr.right), sideLeft: Math.round(sr.left), sideRight: Math.round(sr.right), pkgLeft: Math.round(pr.left), pkgRight: Math.round(pr.right), pkgTop: Math.round(pr.top), sideTop: Math.round(sr.top), infoTop: Math.round(ir.top) }, gridCols: getComputedStyle(document.querySelector('.detail-grid')).gridTemplateColumns };
+  });
+  check('online detail places 安装包 as the first card in the right column, not in the main column and no longer under media/about', detailLayout.inSide && detailLayout.inMain === false && detailLayout.sideFirstChild === true && detailLayout.packageRows === pkgCount && detailLayout.installButtons === pkgCount && /^安装包/.test(detailLayout.heading) && detailLayout.mainSections.join('|') === '关于这款游戏|预告与画面' && detailLayout.mainSections.indexOf('安装包') < 0 && detailLayout.duplicateIds === 1 && detailLayout.geometry.pkgLeft >= detailLayout.geometry.sideLeft && detailLayout.geometry.pkgRight <= detailLayout.geometry.sideRight + 1 && detailLayout.geometry.pkgLeft > detailLayout.geometry.mainRight && detailLayout.geometry.pkgTop <= detailLayout.geometry.infoTop, detailLayout);
+  await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-detail-right-install.png') });
+  check('no page/console errors during v1.11 feature checks', errors.length === 0, errors.slice(0, 5));
+
+  fs.mkdirSync(path.join(ROOT, 'verification'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, 'verification', 'v111-features-result.json'), JSON.stringify({ finishedAt: new Date().toISOString(), viewport: await page.evaluate(() => ({ w: innerWidth, h: innerHeight })), checks: results }, null, 2));
+  console.log('V1.11 FEATURE REGRESSION PASSED');
+  await page.evaluate(() => require('electron').ipcRenderer.send('task', { type: 'closeWin' })); await new Promise(r => setTimeout(r, 1800)); process.exit(0);
+}
+main().catch(err => { console.error('V1.11 FEATURE REGRESSION FAILED:', err && err.stack ? err.stack : err); process.exit(1); });

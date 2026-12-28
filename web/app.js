@@ -275,8 +275,7 @@
     const prevScroll = el.scrollTop;
     if (state.view === 'library' || (state.view === 'detail' && state.detail.mode === 'local')) refreshLibraryHealth();
     let html = '';
-    if (state.view === 'store') html = renderStorePage();
-    else if (state.view === 'browse') html = renderBrowsePage();
+    if (state.view === 'store' || state.view === 'browse') html = renderBrowsePage();
     else if (state.view === 'library') html = renderLibraryPage();
     else if (state.view === 'downloads') html = renderDownloadsPage();
     else if (state.view === 'detail') html = renderDetailPage();
@@ -398,8 +397,15 @@
       if (active && !centered) {
         const rr = rail.getBoundingClientRect();
         const ar = active.getBoundingClientRect();
-        const target = rr.left + rr.width / 2 - (ar.left + ar.width / 2);
-        rail.scrollLeft = Math.max(0, Math.min(max, rail.scrollLeft + target));
+        // Positive delta scrolls right when the active tile is right of the
+        // rail centre; the previous formula had the opposite sign and pushed
+        // the first category tiles out of the visible rail.
+        const target = (ar.left + ar.width / 2) - (rr.left + rr.width / 2);
+        const nextLeft = Math.max(0, Math.min(max, rail.scrollLeft + target));
+        const previousBehavior = rail.style.scrollBehavior;
+        rail.style.scrollBehavior = 'auto';
+        rail.scrollLeft = nextLeft;
+        rail.style.scrollBehavior = previousBehavior;
       }
     }
     if (prev) prev.disabled = rail.scrollLeft <= 2;
@@ -584,7 +590,7 @@
 
   /* ---------- routing ---------- */
   function defaultHomePath() {
-    return state.libraryLoaded && state.library.items.length > 0 ? '/library' : '/store';
+    return state.libraryLoaded && state.library.items.length > 0 ? '/library' : '/browse';
   }
 
   function parseHashRoute() {
@@ -606,7 +612,7 @@
   }
 
   function navigate(path) {
-    const clean = String(path || '/store').charAt(0) === '/' ? String(path || '/store') : '/' + path;
+    const clean = String(path || '/browse').charAt(0) === '/' ? String(path || '/browse') : '/' + path;
     if (window.location.hash === '#' + clean) {
       handleRouteChange(false);
       return;
@@ -621,7 +627,7 @@
       window.history.back();
       return;
     }
-    const fallback = state.detail && state.detail.origin === 'library' ? '/library' : defaultHomePath();
+    const fallback = state.detail && state.detail.origin === 'library' ? '/library' : '/browse';
     navigate(fallback);
   }
 
@@ -638,7 +644,7 @@
         pendingHomeWait = true;
         return;
       }
-      const target = state.library.items.length > 0 ? '/library' : '/store';
+      const target = state.library.items.length > 0 ? '/library' : '/browse';
       try {
         window.history.replaceState(null, '', '#' + target);
       } catch (e) {
@@ -649,9 +655,15 @@
       return;
     }
     if (route.name === 'store') {
-      state.view = 'store';
-      renderMain({ resetScroll: true });
-      await loadHome(false);
+      // The old Store "home" page is gone. /store is only a legacy alias that
+      // lands on the first unified catalog page: 全部游戏 (#/browse).
+      try {
+        window.history.replaceState(null, '', '#/browse');
+      } catch (e) {
+        window.location.hash = '/browse';
+        return;
+      }
+      await handleRouteChange();
       return;
     }
     if (route.name === 'browse') {
@@ -869,7 +881,7 @@
     }
     if (!q) {
       if (state.view === 'browse' && state.browse.q) navigate(browseHash(state.browse.cat, '', state.ranking));
-      else if (state.view !== 'store' && state.view !== 'browse' && state.view !== 'detail') navigate('/store');
+      else if (state.view !== 'store' && state.view !== 'browse' && state.view !== 'detail') navigate('/browse');
       closeGlobalSearch(false);
       return;
     }
@@ -2084,10 +2096,18 @@
       navigate(browseHash(state.browse.cat, state.browse.q, next));
       return;
     }
-    if (state.view === 'store') {
-      renderMain({ keepScroll: true });
-      loadHome(true, true);
-    }
+    if (state.view === 'store') navigate(browseHash(state.browse.cat || '5', state.browse.q || '', next));
+  }
+
+  function cycleOnlineRanking(direction) {
+    if (state.view !== 'browse' && state.view !== 'store') return '';
+    const current = normalizeRanking(state.view === 'browse' ? state.browse.ranking : state.ranking);
+    let index = RANKING_OPTIONS.findIndex(function (option) { return option.value === current; });
+    if (index < 0) index = 0;
+    const delta = Number(direction) < 0 ? -1 : 1;
+    const next = RANKING_OPTIONS[(index + delta + RANKING_OPTIONS.length) % RANKING_OPTIONS.length];
+    setOnlineRanking(next.value);
+    return next.label || next.value;
   }
 
   function scrollGenreRail(direction) {
@@ -2112,7 +2132,7 @@
     const tile = tiles[next];
     if (!tile) return false;
     tile.click();
-    return true;
+    return String(tile.getAttribute('data-cat') || '5');
   }
 
   /* ---------- event handling ---------- */
@@ -2131,7 +2151,7 @@
     if (!action || action === 'noop') return;
     if (action === 'nav') {
       const nav = actionEl.getAttribute('data-nav');
-      navigate(nav === 'library' ? '/library' : (nav === 'downloads' ? '/downloads' : '/store'));
+      navigate(nav === 'library' ? '/library' : (nav === 'downloads' ? '/downloads' : '/browse'));
     } else if (action === 'nav-home') navigate(defaultHomePath());
     else if (action === 'toggle-global-search') toggleGlobalSearch();
     else if (action === 'toggle-library-search') toggleLibrarySearch();
@@ -2170,13 +2190,13 @@
     else if (action === 'export-local-backup') exportLocalBackup();
     else if (action === 'import-local-backup') pickImportBackup();
     else if (action === 'confirm-import-backup') confirmImportBackup();
-    else if (action === 'go-store') navigate('/store');
+    else if (action === 'go-store') navigate('/browse');
     else if (action === 'open-all') navigate(browseHash('5', '', state.ranking));
     else if (action === 'scroll-genre-rail') scrollGenreRail(actionEl.getAttribute('data-dir'));
     else if (action === 'set-online-ranking') setOnlineRanking(actionEl.getAttribute('data-ranking'));
     else if (action === 'open-category') openCategory(actionEl.getAttribute('data-cat'), actionEl.getAttribute('data-keep-search') === '1');
     else if (action === 'back') goBack();
-    else if (action === 'refresh-home' || action === 'retry-home') loadHome(true);
+    else if (action === 'refresh-home' || action === 'retry-home') loadBrowse(true, true);
     else if (action === 'refresh-browse') loadBrowse(true, true);
     else if (action === 'load-more-browse') loadMoreBrowse();
     else if (action === 'clear-browse-search') navigate(browseHash(state.browse.cat, '', state.ranking));
@@ -2655,6 +2675,7 @@
     selectLibraryHero: selectLibraryHero,
     cycleLibraryHero: cycleLibraryHero,
     cycleStoreGenre: cycleStoreGenre,
+    cycleOnlineRanking: cycleOnlineRanking,
     toggleFullScreen: toggleFullScreen,
     maybeShowOnboarding: maybeShowOnboarding,
     openInstallModal: openInstallModal,

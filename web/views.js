@@ -802,11 +802,11 @@ function renderGameDetailPage() {
           gallery.map(function (url, i) {
             return '<button type="button" class="gallery-item media-image" data-action="open-lightbox" data-url="' + esc(url) + '"><img src="' + esc(url) + '" alt="" decoding="async" draggable="false"><span class="media-index">' + (i + 1) + '</span></button>';
           }).join('') + '</div></section>' : '') +
-        '<section class="content-section" id="packages"><h2>安装包' + (packages.length ? ' <span class="count">' + packages.length + '</span>' : '') + '</h2>' +
-          packagesHtml +
-        '</section>' +
       '</div>' +
       '<aside class="detail-side-col">' +
+        '<section class="content-section install-packages-card" id="packages"><h2>安装包' + (packages.length ? ' <span class="count">' + packages.length + '</span>' : '') + '</h2>' +
+          packagesHtml +
+        '</section>' +
         '<div class="info-card"><h3>游戏信息</h3><dl class="info-list">' + infoHtml + '</dl></div>' +
         renderRequirementCard('最低配置', minReq) +
         renderRequirementCard('推荐配置', recReq) +
@@ -1035,7 +1035,7 @@ function renderSettingsModalHtml(m) {
         }).join('') +
       '</div>' +
         '<div class="settings-actions" style="margin-top:12px">' +
-          '<button type="button" class="btn btn-secondary btn-small" data-action="open-gamepad-help">' + icon('gamepad', 15) + '手柄说明</button>' +
+          '<button type="button" class="btn btn-secondary btn-small" data-action="open-gamepad-help">' + icon('gamepad', 15) + '手柄按键说明</button>' +
         '</div>' +
       '</div>' +
       '<div class="settings-group"><h3>本地数据备份</h3>' +

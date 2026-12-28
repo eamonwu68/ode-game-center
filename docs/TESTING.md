@@ -36,9 +36,11 @@ $env:ODE_TEST_USERDATA = 'E:/GameTools/epic-ode-dev/userdata'
 - 另外若干条指向不存在安装目录的本地库记录用于单条/全部失效清理；
 - 临时快捷方式文件只放在 `E:/GameTools/` 下，不能修改真实桌面快捷方式。
 
-`v19-lightbox-store-e2e.mjs`、`v18-ui-fixes-e2e.mjs` 会最大化窗口到约 2560 宽并访问联网商店/在线详情；不要同时操作这台桌面的同一窗口。`v19-features-e2e.mjs` 会启动假 `DummyGame.exe`（`cmd.exe` 副本）并在结束时 `taskkill /IM DummyGame.exe /F`；运行前确认没有其他同名假进程在跑。
+`v19-lightbox-store-e2e.mjs` 会最大化窗口到约 2560 宽并访问联网「全部游戏」/在线详情；不要同时操作这台桌面的同一窗口。`v19-features-e2e.mjs` 会启动假 `DummyGame.exe`（`cmd.exe` 副本）并在结束时 `taskkill /IM DummyGame.exe /F`；运行前确认没有其他同名假进程在跑。
 
 `v110-features-e2e.mjs` 会实际进入 2560×1440 无边框全屏数秒（按显示器自动适配；退出时恢复窗口位置），不会修改游戏库/账号/评价数据；通过 `WM_GETICON` 读取窗口图标并与 exe 图标对比；需要至少 2 个本地游戏与联网访问商城/在线详情图库。它会把截图与提取的窗口图标写入本地忽略的 `screenshots/` 目录。所有测试仅针对隔离的 `ODE_RUNTIME_EXE` / `ODE_TEST_USERDATA`，不要指向真实 profile；测试结束后清理 `verification/` 之外的临时 fixture。
+
+`v111-features-e2e.mjs` 覆盖 v1.11 的统一商城/全部游戏首页、RT/LT 类型页切换与焦点可见性、Y 热度筛选、View 全屏切换、设置中的手柄按键说明，以及在线详情右栏安装包；需要至少 2 个本地游戏、联网访问全部游戏/在线详情，并使用脚本内置的注入式标准 Xbox 手柄。v110/v19-lightbox-store 已适配统一商城路由（`/browse`）；`v18-ui-fixes-e2e.mjs` 和完整版 `gamepad-e2e.mjs` 仍断言 v1.10 及之前的旧交互（商城主页、Y 搜索、View 打开说明），仅保留作历史参考。
 
 ## 运行示例
 
@@ -49,20 +51,20 @@ node tests/v18-ui-fixes-e2e.mjs
 node tests/gamepad-e2e.mjs
 node tests/gamepad-suspend-e2e.mjs
 node tests/v110-features-e2e.mjs
+node tests/v111-features-e2e.mjs
 ```
 
 各脚本如何断言、需要哪些 fixture 见脚本头注释；测试结果写入被 `.gitignore` 忽略的 `verification/`，不要提交真实环境输出。
 
-## v1.9.0 本地验证摘要
+## v1.11.0 本地验证摘要
 
-2026-12-28 在隔离开发环境与最终 v1.10.0 安装包（临时安装到含空格目录、隔离 profile 副本）上运行：
+2026-12-28 在隔离开发环境与最终 v1.11.0 安装包（临时安装到含空格目录、隔离 profile 副本）上运行：
 
 | 用例 | 结果 |
 | --- | --- |
-| `tests/v110-features-e2e.mjs` | 23/23（开发环境与最终安装包各一次；含真实无边框全屏、F11/Esc、LT/RT、图片、窗口图标） |
-| `tests/v19-lightbox-store-e2e.mjs` | 12/12（v1.10.0 开发环境与最终包各一次） |
-| `tests/v18-ui-fixes-e2e.mjs` | 28/28（v1.10.0 开发运行时） |
-| `tests/gamepad-e2e.mjs` | 70/70（v1.10.0 开发运行时；注入标准映射 Xbox 手柄，非实体硬件） |
-| `tests/v19-features-e2e.mjs` | 29/29（v1.9.0 基线，v1.10.0 未改动其覆盖的数据功能） |
+| `tests/v111-features-e2e.mjs` | 20/20（开发环境与最终 v1.11.0 安装包各一次） |
+| `tests/v110-features-e2e.mjs` | 23/23（v1.11.0 开发环境；已适配统一商城路由） |
+| `tests/v19-lightbox-store-e2e.mjs` | 12/12（v1.11.0 开发环境；已适配全部游戏页） |
+| `tests/v19-features-e2e.mjs` | 29/29（v1.9.0 基线，保留作历史参考；v1.11.0 未改动其覆盖的数据功能） |
 
 未在真实游戏库上执行修复、清理、导入或卸载；真实账号凭据不属于本仓库测试范围。

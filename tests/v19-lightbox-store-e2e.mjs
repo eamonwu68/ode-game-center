@@ -36,8 +36,8 @@ async function main() {
   console.log('viewport', JSON.stringify(await page.evaluate(() => ({ w: innerWidth, h: innerHeight }))));
 
   /* ---------- Store card windowing ---------- */
-  await page.evaluate(() => __epicOde.navigate('/store'));
-  await page.waitForFunction(() => window.__epicOde.state.view === 'store' && window.__epicOde.state.home && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 20000 });
+  await page.evaluate(() => __epicOde.navigate('/browse'));
+  await page.waitForFunction(() => window.__epicOde.state.view === 'browse' && !window.__epicOde.state.browse.loading && window.__epicOde.state.browse.list.length >= 1 && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 25000 });
   await page.waitForTimeout(700);
   for (let i = 0; i < 14; i += 1) {
     await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; });
@@ -77,7 +77,7 @@ async function main() {
   /* ---------- open an online detail with screenshots ---------- */
   await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = 0; });
   await page.waitForTimeout(300);
-  const ids = await page.evaluate(() => window.__epicOde.state.home.list.slice(0, 8).map(g => String(g.id)));
+  const ids = await page.evaluate(() => window.__epicOde.state.browse.list.slice(0, 8).map(g => String(g.id)));
   let detailId = ''; let gallery = [];
   for (const id of ids) {
     await page.evaluate(id => __epicOde.openGameById(id), id);
@@ -85,8 +85,8 @@ async function main() {
     await page.waitForTimeout(450);
     gallery = await page.evaluate(() => Array.from(document.querySelectorAll('.detail-page .gallery-item')).map(b => b.getAttribute('data-url')).filter(Boolean));
     if (gallery.length >= 3) { detailId = id; break; }
-    await page.evaluate(() => __epicOde.navigate('/store'));
-    await page.waitForFunction(() => __epicOde.state.view === 'store' && __epicOde.state.home && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 15000 });
+    await page.evaluate(() => __epicOde.navigate('/browse'));
+    await page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 20000 });
     await page.waitForTimeout(400);
   }
   check('opened an online detail with at least 3 screenshots for lightbox checks', !!detailId && gallery.length >= 3, { detailId, gallery: gallery.length });

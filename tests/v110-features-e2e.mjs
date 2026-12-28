@@ -132,38 +132,35 @@ async function main() {
     await page.evaluate(i => window.__mockPad.setButton(i, false, 0), idx);
     await page.waitForTimeout(restMs === undefined ? 170 : restMs);
   };
-  await page.evaluate(() => __epicOde.navigate('/store'));
-  await page.waitForFunction(() => __epicOde.state.view === 'store' && __epicOde.state.home && document.querySelectorAll('.genre-rail .genre-tile').length >= 2, null, { timeout: 20000 });
+  await page.evaluate(() => __epicOde.navigate('/browse'));
+  await page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && document.querySelectorAll('.genre-rail .genre-tile').length >= 2, null, { timeout: 25000 });
   await page.waitForTimeout(600);
   const storeTiles = await page.evaluate(() => Array.from(document.querySelectorAll('.genre-rail .genre-tile')).map(t => ({ cat: t.getAttribute('data-cat'), name: (t.querySelector('.genre-name') || {}).innerText.trim() })));
   await pressTrigger(7); // RT
   await page.waitForFunction(() => __epicOde.state.view === 'browse' && !!document.querySelector('.genre-tile.active'), null, { timeout: 8000 });
   await page.waitForTimeout(450);
   const afterRT = await page.evaluate(() => ({ view: __epicOde.state.view, cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat'), title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim(), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
-  check('RT on the Store home switches to the first game-type page and the hint bar says LT/RT 切换类型', afterRT.view === 'browse' && afterRT.active === storeTiles[0].cat && afterRT.cat === storeTiles[0].cat && afterRT.title === storeTiles[0].name && /LT RT 切换类型/.test(afterRT.hints), { first: storeTiles[0], after: afterRT });
+  check('RT on the 全部游戏 page switches to the first game-type page and the hint bar says LT/RT 切换类型', afterRT.view === 'browse' && afterRT.active === storeTiles[1].cat && afterRT.cat === storeTiles[1].cat && afterRT.title === storeTiles[1].name && /LT RT 切换类型/.test(afterRT.hints), { first: storeTiles[1], after: afterRT });
   await pressTrigger(7);
-  await page.waitForFunction(cat => __epicOde.state.browse.cat === cat && document.querySelector('.genre-tile.active').getAttribute('data-cat') === cat, storeTiles[1].cat, { timeout: 8000 });
+  await page.waitForFunction(cat => __epicOde.state.browse.cat === cat && document.querySelector('.genre-tile.active').getAttribute('data-cat') === cat, storeTiles[2].cat, { timeout: 8000 });
   const secondCat = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim() }));
-  check('RT again switches to the next game-type page', secondCat.cat === storeTiles[1].cat && secondCat.title === storeTiles[1].name, secondCat);
+  check('RT again switches to the next game-type page', secondCat.cat === storeTiles[2].cat && secondCat.title === storeTiles[2].name, secondCat);
   // Holding RT must only advance one page (analog trigger edge detection).
   await pressTrigger(7, 620, 260);
   await page.waitForTimeout(350);
   const heldResult = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat') }));
-  check('holding the RT trigger switches only one type page (no auto-repeat while held)', heldResult.cat === storeTiles[2].cat && heldResult.active === storeTiles[2].cat, heldResult);
+  check('holding the RT trigger switches only one type page (no auto-repeat while held)', heldResult.cat === storeTiles[3].cat && heldResult.active === storeTiles[3].cat, heldResult);
   await pressTrigger(6); // LT
-  await page.waitForFunction(cat => __epicOde.state.browse.cat === cat, storeTiles[1].cat, { timeout: 8000 });
+  await page.waitForFunction(cat => __epicOde.state.browse.cat === cat, storeTiles[2].cat, { timeout: 8000 });
   await pressTrigger(6);
-  await page.waitForFunction(cat => __epicOde.state.browse.cat === cat, storeTiles[0].cat, { timeout: 8000 });
+  await page.waitForFunction(cat => __epicOde.state.browse.cat === cat, storeTiles[1].cat, { timeout: 8000 });
   await pressTrigger(6);
   await page.waitForFunction(() => __epicOde.state.browse.cat === '5' && !!document.querySelector('.genre-tile.active[data-cat="5"]'), null, { timeout: 8000 });
   const allPage = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat'), title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim() }));
   check('LT switches back through previous type pages and reaches the 全部类型 page', allPage.cat === '5' && allPage.active === '5' && /全部游戏/.test(allPage.title), allPage);
-  await page.evaluate(() => __epicOde.navigate('/store'));
-  await page.waitForFunction(() => __epicOde.state.view === 'store' && __epicOde.state.home && document.querySelectorAll('.genre-rail .genre-tile').length >= 2, null, { timeout: 15000 });
-  await page.waitForTimeout(450);
   await pressTrigger(6);
   await page.waitForFunction(cat => __epicOde.state.view === 'browse' && __epicOde.state.browse.cat === cat, storeTiles[storeTiles.length - 1].cat, { timeout: 8000 });
-  check('LT from Store home switches to the previous (last) game-type page', await page.evaluate(() => __epicOde.state.browse.cat === document.querySelector('.genre-tile.active').getAttribute('data-cat')), await page.evaluate(() => __epicOde.state.browse.cat));
+  check('LT from 全部游戏 wraps to the last game-type page', await page.evaluate(() => __epicOde.state.browse.cat === document.querySelector('.genre-tile.active').getAttribute('data-cat')), await page.evaluate(() => __epicOde.state.browse.cat));
 
   // Library hero switching (including while the page is scrolled down) + wrap-around.
   await page.evaluate(() => __epicOde.navigate('/library'));
@@ -206,8 +203,8 @@ async function main() {
   check('in borderless fullscreen every local Library cover image loads (native loading="lazy" removed from cards) and no lazy images remain', libImages.lazy === 0 && libImages.libCount >= 2 && libImages.libOk === libImages.libCount && libImages.heroOk && libImages.inner[0] === initial.display.width && libImages.inner[1] === initial.display.height, libImages);
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v110-fullscreen-library.png') });
 
-  await page.evaluate(() => __epicOde.navigate('/store'));
-  await page.waitForFunction(() => __epicOde.state.view === 'store' && __epicOde.state.home && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 20000 });
+  await page.evaluate(() => __epicOde.navigate('/browse'));
+  await page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 25000 });
   await page.waitForTimeout(650);
   for (let i = 0; i < 40; i += 1) { await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; }); await page.waitForTimeout(350); if (await page.evaluate(() => document.querySelectorAll('.game-card').length >= 144)) break; }
   for (let i = 0; i < 3; i += 1) { await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; }); await page.waitForTimeout(600); }
@@ -221,7 +218,7 @@ async function main() {
   check('scrolling back to the top restores the pruned Store cards with their images loaded', topAfter.restored === 8 && topAfter.loaded === 8, topAfter);
 
   // Open an online detail with at least three screenshots and verify all gallery images are eager and loaded in fullscreen.
-  const ids = await page.evaluate(() => __epicOde.state.home.list.slice(0, 8).map(g => String(g.id)));
+  const ids = await page.evaluate(() => __epicOde.state.browse.list.slice(0, 8).map(g => String(g.id)));
   let detailId = ''; let galleryCount = 0;
   for (const id of ids) {
     await page.evaluate(id => __epicOde.openGameById(id), id);
@@ -229,8 +226,8 @@ async function main() {
     await page.waitForTimeout(450);
     galleryCount = await page.evaluate(() => document.querySelectorAll('.detail-page .gallery-item').length);
     if (galleryCount >= 3) { detailId = id; break; }
-    await page.evaluate(() => __epicOde.navigate('/store'));
-    await page.waitForFunction(() => __epicOde.state.view === 'store' && __epicOde.state.home && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 15000 });
+    await page.evaluate(() => __epicOde.navigate('/browse'));
+    await page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 20000 });
     await page.waitForTimeout(350);
   }
   check('found an online detail with at least 3 screenshots for fullscreen gallery loading checks', !!detailId && galleryCount >= 3, { detailId, galleryCount });

@@ -29,6 +29,7 @@
     ltPrev: false,
     rtPrev: false,
     heroMode: null,
+    pendingGenreFocus: '',
     focusedEl: null,
     savedMainFocusKey: '',
     returnFocusKey: '',
@@ -261,6 +262,8 @@
       return pick(Array.from(scope.querySelectorAll('.genre-tile, [data-game-card]')).concat(candidates)) || candidates[0] || scope;
     }
     if (state.view === 'browse') {
+      const activeGenre = scope.querySelector('.genre-tile.active');
+      if (activeGenre && !(state.browse && state.browse.q)) return activeGenre;
       return pick(Array.from(scope.querySelectorAll('[data-game-card]')).concat(Array.from(scope.querySelectorAll('.genre-tile')), candidates)) || candidates[0] || scope;
     }
     if (state.view === 'library') {
@@ -307,6 +310,19 @@
       }
     }
     updateHints();
+  }
+
+  function centerGenreTile(el) {
+    const strip = el && el.closest ? el.closest('.genre-rail') : null;
+    if (!strip) return;
+    const sr = strip.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const max = Math.max(0, strip.scrollWidth - strip.clientWidth);
+    const target = Math.max(0, Math.min(max, strip.scrollLeft + (r.left + r.width / 2) - (sr.left + sr.width / 2)));
+    const previous = strip.style.scrollBehavior;
+    strip.style.scrollBehavior = 'auto';
+    strip.scrollLeft = target;
+    strip.style.scrollBehavior = previous;
   }
 
   function focusInitialInScope(scope) {
@@ -363,6 +379,21 @@
     if (!scope) return;
     enhanceScope(scope);
     assignKeys(scope);
+    if (state.view === 'browse' && GP.pendingGenreFocus) {
+      const wanted = String(GP.pendingGenreFocus);
+      GP.pendingGenreFocus = '';
+      GP.savedMainFocusKey = '';
+      let genreTarget = null;
+      Array.prototype.forEach.call(scope.querySelectorAll('.genre-tile'), function (tile) {
+        if (!genreTarget && tile.getAttribute('data-cat') === wanted) genreTarget = tile;
+      });
+      if (genreTarget) {
+        focusElement(genreTarget);
+        centerGenreTile(genreTarget);
+        updateHints();
+        return;
+      }
+    }
     let target = null;
     if (!(options && options.focusInitial) && GP.savedMainFocusKey) target = findByKey(scope, GP.savedMainFocusKey);
     GP.savedMainFocusKey = '';
@@ -756,11 +787,11 @@
   function pressY() {
     if (GP.vkFlag) { cycleVkMode(1); return; }
     if (GP.helpOpen || state.modal) return;
-    const input = document.getElementById('global-search');
-    if (input) {
+    if (window.__epicOde && typeof window.__epicOde.cycleOnlineRanking === 'function') {
+      const label = window.__epicOde.cycleOnlineRanking(1);
+      if (!label) return;
       haptic('confirm');
-      if (window.__epicOde && typeof window.__epicOde.openGlobalSearch === 'function') window.__epicOde.openGlobalSearch({ focus: false });
-      openVkForInput('global-search');
+      updateHints();
     }
   }
 
@@ -812,7 +843,11 @@
 
   function pressView() {
     if (GP.vkFlag) return;
-    toggleHelp();
+    if (GP.helpOpen) { closeHelp(); return; }
+    if (window.__epicOde && typeof window.__epicOde.toggleFullScreen === 'function') {
+      if (window.__epicOde.toggleFullScreen()) haptic('light');
+      updateHints();
+    }
   }
 
   function cycleTabs(dir) {
@@ -871,12 +906,12 @@
       mapRow([{ text: 'A', cls: 'a' }], '确认 / 选择', '操作当前焦点；在输入框上呼出手柄键盘'),
       mapRow([{ text: 'B', cls: 'b' }], '返回 / 取消', '关闭弹窗、返回上一页；键盘打开时取消输入'),
       mapRow([{ text: 'X', cls: 'x' }], '快捷操作', '卡片快捷安装或启动；任务暂停 / 继续；键盘退格'),
-      mapRow([{ text: 'Y', cls: 'y' }], '搜索', '呼出手柄键盘搜索 ODE 在线专区或本地库'),
+      mapRow([{ text: 'Y', cls: 'y' }], '切换热度筛选', '商城与类型页在「最新 / 周热度 / 全部热度」之间循环；键盘打开时仍用于切换字符页'),
       mapRow([{ text: 'LB', cls: 'gp-pill' }, { text: 'RB', cls: 'gp-pill' }], '切换页面', '商城 · 库 · 下载；安装弹窗内切换版本；键盘切页'),
       mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '切换类型 / 封面', '商城与类型页切换游戏类型页面；本地库切换封面大图游戏；其他页面整页滚动'),
       mapRow([{ text: '右摇杆', cls: 'gp-pill' }], '连续滚动', '上下滚动页面、详情或弹窗内容'),
       mapRow([{ text: '≡', cls: 'gp-pill' }], '菜单 / 设置', '打开设置与连接状态；键盘中为完成输入'),
-      mapRow([{ text: '⧉', cls: 'gp-pill' }], '本说明', '随时打开或关闭这份手柄按键说明')
+      mapRow([{ text: '⧉', cls: 'gp-pill' }], '全屏 / 窗口', '切换无边框全屏模式与原来的窗口模式；本说明可在设置页中打开')
     ].join('');
     return '<div class="gp-layer" id="gp-help-layer" data-gp-overlay="help"><div class="gp-modal gp-help-modal" role="dialog" aria-modal="true" aria-label="手柄控制说明">' +
       '<div class="gp-modal-head"><div><div class="eyebrow">XBOX-STYLE GAMEPAD · CONTROLLER GUIDE</div><h2>手柄控制</h2>' +
@@ -887,7 +922,7 @@
           '<div class="gp-help-caption"><b>' + esc(title) + '</b>' + esc(sub) + '</div></div>' +
         '<div class="gp-map-grid">' + rows + '</div>' +
       '</div>' +
-      '<div class="gp-help-tip"><b>启动页：</b>有本地游戏时进入本地库并聚焦最近游玩；没有本地游戏时进入商店。<b>完全脱离鼠标：</b>文字输入框上按 A 打开手柄键盘；LB / RB 或 Y 切换「字母 / 数字 / 符号」，A 输入，X 退格，Start 完成，B 取消；输入目录时可直接选择上方的常用路径。</div>' +
+      '<div class="gp-help-tip"><b>启动页：</b>有本地游戏时进入本地库并聚焦最近游玩；没有本地游戏时进入商城「全部游戏」页。<b>本说明：</b>按 Start 打开设置，点击「手柄说明」即可随时查看。搜索可聚焦顶栏放大镜后按 A 打开键盘；键盘内 Y 与 LB / RB 仍可切换字符页。</div>' +
       '<div class="gp-help-foot"><span>支持标准映射（Xbox / XInput）手柄 · 左摇杆死区 0.55 · 方向首次 360ms / 连发 125ms</span>' +
         '<button type="button" class="btn btn-secondary btn-small" data-gp-help-close="1">关闭 (B)</button></div>' +
     '</div></div>';
@@ -1186,6 +1221,7 @@
     const LB = { text: 'LB', cls: 'gp-pill' }, RB = { text: 'RB', cls: 'gp-pill' };
     const LT = { text: 'LT', cls: 'gp-pill' }, RT = { text: 'RT', cls: 'gp-pill' };
     const START = { text: '≡', cls: 'gp-pill' }, VIEW = { text: '⧉', cls: 'gp-pill' };
+    const fullLabel = state.windowFullScreen ? '窗口' : '全屏';
     if (GP.vkFlag) {
       return [
         [A, '输入'], [X, '退格'], [Y, '切换键盘'], [LB, RB, '切换页'], [START, '完成'], [B, '取消']
@@ -1197,9 +1233,9 @@
       if (modal.type === 'install') {
         const active = document.activeElement;
         const onSelect = active && active.id === 'install-pkg-select';
-        return [[A, onSelect ? '切换版本' : '确认'], [LB, RB, '切换版本'], [B, '取消'], [VIEW, '说明']];
+        return [[A, onSelect ? '切换版本' : '确认'], [LB, RB, '切换版本'], [B, '取消'], [VIEW, fullLabel]];
       }
-      if (modal.type === 'settings') return [[A, '编辑 / 切换'], [B, '关闭'], [VIEW, '说明']];
+      if (modal.type === 'settings') return [[A, '编辑 / 切换'], [B, '关闭'], [VIEW, fullLabel]];
       if (modal.type === 'lightbox') {
         const many = Array.isArray(modal.images) && modal.images.length > 1;
         return many ? [[LB, RB, '切换图片'], [A, '选择'], [B, '关闭']] : [[A, '关闭'], [B, '关闭']];
@@ -1217,17 +1253,17 @@
       const items = [];
       items.push([A, onCard ? '详情' : (onGenre ? '筛选' : '选择')]);
       if (quick) items.push([X, quick.label]);
-      items.push([Y, '搜索']);
+      items.push([Y, '热度']);
       items.push([LB, RB, '切换']);
       items.push([LT, RT, '切换类型']);
       items.push([START, '设置']);
-      items.push([VIEW, '说明']);
+      items.push([VIEW, fullLabel]);
       return items;
     }
     if (view === 'browse') {
       const items = [[A, (onChip || onGenre) ? '筛选' : (onCard ? '详情' : '选择')]];
       if (quick) items.push([X, quick.label]);
-      items.push([B, '返回'], [Y, '搜索'], [LB, RB, '切换'], [LT, RT, '切换类型'], [VIEW, '说明']);
+      items.push([B, '返回'], [Y, '热度'], [LB, RB, '切换'], [LT, RT, '切换类型'], [VIEW, fullLabel]);
       return items;
     }
     if (view === 'library') {
@@ -1238,25 +1274,25 @@
       const aLabel = onHero ? (heroAction === 'launch-local' ? '启动' : (heroAction === 'open-local-detail' ? '详情' : '选择')) : (onLibCard ? '详情' : '选择');
       const items = [[A, aLabel]];
       if (quick && !(onHero && heroAction === 'launch-local' && quick.label === '启动')) items.push([X, quick.label]);
-      items.push([Y, '筛选'], [LB, RB, '切换']);
+      items.push([LB, RB, '切换']);
       if (state.library.items.length > 1) items.push([LT, RT, '切换封面']);
       else items.push([LT, RT, '翻页']);
-      items.push([START, '设置'], [VIEW, '说明']);
+      items.push([START, '设置'], [VIEW, fullLabel]);
       return items;
     }
     if (view === 'downloads') {
       const items = [[A, '选择']];
       if (quick) items.push([X, quick.label]);
-      items.push([LB, RB, '切换'], [START, '设置'], [VIEW, '说明']);
+      items.push([LB, RB, '切换'], [START, '设置'], [VIEW, fullLabel]);
       return items;
     }
     if (view === 'detail') {
       const items = [[A, '选择']];
       if (quick) items.push([X, quick.label]);
-      items.push([B, '返回'], [Y, '搜索'], [LB, RB, '切换'], [VIEW, '说明']);
+      items.push([B, '返回'], [LB, RB, '切换'], [VIEW, fullLabel]);
       return items;
     }
-    return [[A, '选择'], [B, '返回'], [VIEW, '说明']];
+    return [[A, '选择'], [B, '返回'], [VIEW, fullLabel]];
   }
 
   function updateHints() {
@@ -1340,10 +1376,12 @@
       if (ltEdge) rotateHero(-1);
     } else if (storeMode) {
       if (rtEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
-        if (window.__epicOde.cycleStoreGenre(1)) haptic('light');
+        const target = window.__epicOde.cycleStoreGenre(1);
+        if (target) { GP.pendingGenreFocus = String(target); haptic('light'); }
       }
       if (ltEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
-        if (window.__epicOde.cycleStoreGenre(-1)) haptic('light');
+        const target = window.__epicOde.cycleStoreGenre(-1);
+        if (target) { GP.pendingGenreFocus = String(target); haptic('light'); }
       }
     } else {
       const target = getScrollContainer();
