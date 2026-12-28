@@ -3,8 +3,9 @@
  * v1.10 features regression (Windows, isolated ODE runtime/profile required):
  *  - true borderless fullscreen: window covers the whole display (including taskbar area),
  *    stays above the shell, updates UI state, restores bounds/maximized state on F11/View/titlebar button.
- *  - LT/RT triggers: switch game-type pages in Store/Browse; switch local hero cover in Library
- *    (also while scrolled down); analog triggers are edge-triggered (holding does not repeat).
+ *  - LB/RB shoulders (v1.13 remap; formerly LT/RT triggers): switch game-type pages in
+ *    Store/Browse; switch local hero cover in Library (also while scrolled down);
+ *    edge-triggered (holding does not repeat). LT/RT now switch pages (covered by v111).
  *  - no native loading="lazy" on local library covers or detail gallery screenshots; images load
  *    in fullscreen; store windowing still restores cards with images.
  *  - BrowserWindow icon is overridden from the official executable shield to the project icon
@@ -122,7 +123,7 @@ async function main() {
   await page.waitForFunction(() => __epicOde.state.windowMaximized === false, null, { timeout: 6000 });
   await page.waitForTimeout(500);
 
-  /* ---------- 2. gamepad LT/RT trigger navigation ---------- */
+  /* ---------- 2. gamepad LB/RB shoulder navigation (remapped from LT/RT in v1.13) ---------- */
   await page.evaluate(() => window.__mockPad.connect());
   await page.waitForFunction(() => GamepadUI.getStatus().connected === true && GamepadUI.getStatus().inputMode === 'gamepad', null, { timeout: 6000 });
   await page.waitForTimeout(500);
@@ -136,31 +137,31 @@ async function main() {
   await page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && document.querySelectorAll('.genre-rail .genre-tile').length >= 2, null, { timeout: 25000 });
   await page.waitForTimeout(600);
   const storeTiles = await page.evaluate(() => Array.from(document.querySelectorAll('.genre-rail .genre-tile')).map(t => ({ cat: t.getAttribute('data-cat'), name: (t.querySelector('.genre-name') || {}).innerText.trim() })));
-  await pressTrigger(7); // RT
+  await pressTrigger(5); // RB (next type; formerly RT)
   await page.waitForFunction(() => __epicOde.state.view === 'browse' && !!document.querySelector('.genre-tile.active'), null, { timeout: 8000 });
   await page.waitForTimeout(450);
   const afterRT = await page.evaluate(() => ({ view: __epicOde.state.view, cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat'), title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim(), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
-  check('RT on the 全部游戏 page switches to the first game-type page and the hint bar says LT/RT 切换类型', afterRT.view === 'browse' && afterRT.active === storeTiles[1].cat && afterRT.cat === storeTiles[1].cat && afterRT.title === storeTiles[1].name && /LT RT 切换类型/.test(afterRT.hints), { first: storeTiles[1], after: afterRT });
-  await pressTrigger(7);
+  check('RB on the 全部游戏 page switches to the first game-type page and the hint bar says LB/RB 切换类型', afterRT.view === 'browse' && afterRT.active === storeTiles[1].cat && afterRT.cat === storeTiles[1].cat && afterRT.title === storeTiles[1].name && /LB RB 切换类型/.test(afterRT.hints), { first: storeTiles[1], after: afterRT });
+  await pressTrigger(5);
   await page.waitForFunction(cat => __epicOde.state.browse.cat === cat && document.querySelector('.genre-tile.active').getAttribute('data-cat') === cat, storeTiles[2].cat, { timeout: 8000 });
   const secondCat = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim() }));
-  check('RT again switches to the next game-type page', secondCat.cat === storeTiles[2].cat && secondCat.title === storeTiles[2].name, secondCat);
-  // Holding RT must only advance one page (analog trigger edge detection).
-  await pressTrigger(7, 620, 260);
+  check('RB again switches to the next game-type page', secondCat.cat === storeTiles[2].cat && secondCat.title === storeTiles[2].name, secondCat);
+  // Holding RB must only advance one page (shoulder edge detection).
+  await pressTrigger(5, 620, 260);
   await page.waitForTimeout(350);
   const heldResult = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat') }));
-  check('holding the RT trigger switches only one type page (no auto-repeat while held)', heldResult.cat === storeTiles[3].cat && heldResult.active === storeTiles[3].cat, heldResult);
-  await pressTrigger(6); // LT
+  check('holding the RB shoulder switches only one type page (no auto-repeat while held)', heldResult.cat === storeTiles[3].cat && heldResult.active === storeTiles[3].cat, heldResult);
+  await pressTrigger(4); // LB (previous type; formerly LT)
   await page.waitForFunction(cat => __epicOde.state.browse.cat === cat, storeTiles[2].cat, { timeout: 8000 });
-  await pressTrigger(6);
+  await pressTrigger(4);
   await page.waitForFunction(cat => __epicOde.state.browse.cat === cat, storeTiles[1].cat, { timeout: 8000 });
-  await pressTrigger(6);
+  await pressTrigger(4);
   await page.waitForFunction(() => __epicOde.state.browse.cat === '5' && !!document.querySelector('.genre-tile.active[data-cat="5"]'), null, { timeout: 8000 });
   const allPage = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat'), title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim() }));
-  check('LT switches back through previous type pages and reaches the 全部类型 page', allPage.cat === '5' && allPage.active === '5' && /全部游戏/.test(allPage.title), allPage);
-  await pressTrigger(6);
+  check('LB switches back through previous type pages and reaches the 全部类型 page', allPage.cat === '5' && allPage.active === '5' && /全部游戏/.test(allPage.title), allPage);
+  await pressTrigger(4);
   await page.waitForFunction(cat => __epicOde.state.view === 'browse' && __epicOde.state.browse.cat === cat, storeTiles[storeTiles.length - 1].cat, { timeout: 8000 });
-  check('LT from 全部游戏 wraps to the last game-type page', await page.evaluate(() => __epicOde.state.browse.cat === document.querySelector('.genre-tile.active').getAttribute('data-cat')), await page.evaluate(() => __epicOde.state.browse.cat));
+  check('LB from 全部游戏 wraps to the last game-type page', await page.evaluate(() => __epicOde.state.browse.cat === document.querySelector('.genre-tile.active').getAttribute('data-cat')), await page.evaluate(() => __epicOde.state.browse.cat));
 
   // Library hero switching (including while the page is scrolled down) + wrap-around.
   await page.evaluate(() => __epicOde.navigate('/library'));
@@ -170,26 +171,26 @@ async function main() {
   await page.waitForFunction(() => __epicOde.state.libHeroIndex === 0, null, { timeout: 5000 });
   const heroCount = await page.evaluate(() => document.querySelectorAll('#hero .hero-dot').length);
   const hero0 = await page.evaluate(() => ({ title: document.querySelector('#hero .hero-title').innerText.trim(), activeDot: Array.from(document.querySelectorAll('#hero .hero-dot')).findIndex(d => d.classList.contains('active')), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
-  await pressTrigger(7);
+  await pressTrigger(5); // RB: next hero cover (formerly RT)
   await page.waitForFunction(() => __epicOde.state.libHeroIndex === 1, null, { timeout: 8000 });
   await page.waitForTimeout(300);
   const hero1 = await page.evaluate(() => ({ title: document.querySelector('#hero .hero-title').innerText.trim(), activeDot: Array.from(document.querySelectorAll('#hero .hero-dot')).findIndex(d => d.classList.contains('active')), count: (document.querySelector('#hero .hero-count') || {}).innerText || '' }));
-  check('RT in the Library switches to the next large cover hero slide and keeps the hint LT/RT 切换封面', hero1.activeDot === 1 && hero1.title !== hero0.title && hero1.count === '2 / ' + heroCount && /LT RT 切换封面/.test(hero0.hints), { before: hero0.title, after: hero1.title, count: heroCount, hints: hero0.hints });
+  check('RB in the Library switches to the next large cover hero slide and keeps the hint LB/RB 切换封面', hero1.activeDot === 1 && hero1.title !== hero0.title && hero1.count === '2 / ' + heroCount && /LB RB 切换封面/.test(hero0.hints), { before: hero0.title, after: hero1.title, count: heroCount, hints: hero0.hints });
   await page.evaluate(() => { document.getElementById('main').scrollTop = 680; });
   await page.waitForTimeout(450);
-  await pressTrigger(7);
+  await pressTrigger(5);
   await page.waitForFunction(() => __epicOde.state.libHeroIndex === 2, null, { timeout: 8000 });
   await page.waitForTimeout(350);
   const scrolledHero = await page.evaluate(() => ({ index: __epicOde.state.libHeroIndex, scrollTop: document.getElementById('main').scrollTop, activeDot: Array.from(document.querySelectorAll('#hero .hero-dot')).findIndex(d => d.classList.contains('active')) }));
-  check('RT still switches the hero cover while the Library page is scrolled down (scroll position preserved)', scrolledHero.index === 2 && scrolledHero.activeDot === 2 && scrolledHero.scrollTop > 300, scrolledHero);
-  await pressTrigger(6);
+  check('RB still switches the hero cover while the Library page is scrolled down (scroll position preserved)', scrolledHero.index === 2 && scrolledHero.activeDot === 2 && scrolledHero.scrollTop > 300, scrolledHero);
+  await pressTrigger(4);
   await page.waitForFunction(() => __epicOde.state.libHeroIndex === 1, null, { timeout: 8000 });
-  await pressTrigger(6);
+  await pressTrigger(4);
   await page.waitForFunction(() => __epicOde.state.libHeroIndex === 0, null, { timeout: 8000 });
-  await pressTrigger(6);
+  await pressTrigger(4);
   await page.waitForFunction(n => __epicOde.state.libHeroIndex === n - 1, heroCount, { timeout: 8000 });
   const wrapped = await page.evaluate(() => ({ index: __epicOde.state.libHeroIndex, activeDot: Array.from(document.querySelectorAll('#hero .hero-dot')).findIndex(d => d.classList.contains('active')) }));
-  check('LT switches back through hero slides and wraps from the first to the last slide', wrapped.index === heroCount - 1 && wrapped.activeDot === heroCount - 1, { index: wrapped.index, total: heroCount });
+  check('LB switches back through hero slides and wraps from the first to the last slide', wrapped.index === heroCount - 1 && wrapped.activeDot === heroCount - 1, { index: wrapped.index, total: heroCount });
 
   /* ---------- 3. fullscreen image loading / lazy removal / store windowing ---------- */
   await page.evaluate(() => { document.getElementById('main').scrollTop = 0; __epicOde.selectLibraryHero(0); });

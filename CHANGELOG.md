@@ -2,6 +2,20 @@
 
 所有重要变更记录在此文件。版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；`version.json` 的 `build` 是每次发布单调递增的整数。完整安装包与校验值见 [GitHub Releases](https://github.com/eamonwu68/ode-game-center/releases)。
 
+## [1.13.0] - 2026-12-28 (build 19)
+
+### Changed
+
+- **手柄按键布局对调**：左右肩键（LB/RB）与扳机（LT/RT）的功能成对互换。
+  - **LB/RB** 现在负责原本 LT/RT 的功能：商城/类型页切换游戏类型页面；本地库切换封面大图；其他页面（详情、下载、设置/弹窗等）**按住整页滚动**。
+  - **LT/RT** 现在负责原本 LB/RB 的功能：切换页面（商城 · 库 · 下载）；安装弹窗内切换版本；截图灯箱切换图片；虚拟键盘切页。
+  - 输入映射在 `readPad` 中拆成明确的逻辑动作（`pagePrev/pageNext` 来自物理 LT/RT，`typePrev/typeNext` 来自物理 LB/RB），类型页/封面/滚动继续沿用原有的边沿检测、按住不连发与类型页目标记忆逻辑。
+- 所有按键提示同步更新：顶栏「商城/库」旁的上下文键帽改为 `LT`/`RT`，类型卡行改为 `LB`/`RB`；底部提示条、设置中的「手柄按键说明」、虚拟键盘工具栏与帮助浮层文案全部对应新映射。全屏返回、类型页记忆、标题布局等行为保持不变。
+
+### Added
+
+- `tests/v111-features-e2e.mjs` 扩充到 33 项：新增「RT 切到下一页（浏览 → 库）且不改变类型页」「LB 在库内切封面而非切页」「长按 RT 只翻一页、LT 逐页返回」「详情页按住 RB 下滚 / LB 回滚」「虚拟键盘内 LT/RT 切页、LB 不再切页」「帮助浮层记录新映射」检查；`tests/v110-features-e2e.mjs` 的 23 项改用 LB/RB 验证类型页与封面切换（原为 LT/RT）。
+
 ## [1.12.0] - 2026-12-28 (build 18)
 
 ### Fixed

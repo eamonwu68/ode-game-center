@@ -26,8 +26,8 @@
     heldPrev: {},
     navDir: null,
     navNextAt: 0,
-    ltPrev: false,
-    rtPrev: false,
+    typePrevHeld: false,
+    typeNextHeld: false,
     heroMode: null,
     pendingGenreFocus: '',
     pageMemory: {},
@@ -577,6 +577,13 @@
       a: b(0).pressed, b: b(1).pressed, x: b(2).pressed, y: b(3).pressed,
       lb: b(4).pressed, rb: b(5).pressed,
       lt: Math.max(b(6).value, b(6).pressed ? 1 : 0), rt: Math.max(b(7).value, b(7).pressed ? 1 : 0),
+      // v1.13 controller remap: the physical shoulders and triggers swapped their
+      // jobs. LT/RT are now the page/tab switchers (previous/next) and LB/RB are
+      // the type/hero-cover switchers (previous/next) and page scrollers.
+      // Keep the raw lb/rb/lt/rt fields above for activity/neutral detection only.
+      pagePrev: (Math.max(b(6).value, b(6).pressed ? 1 : 0)) > 0.35,
+      pageNext: (Math.max(b(7).value, b(7).pressed ? 1 : 0)) > 0.35,
+      typePrev: b(4).pressed, typeNext: b(5).pressed,
       view: b(8).pressed, start: b(9).pressed, ls: b(10).pressed, rs: b(11).pressed,
       dirX: dirX, dirY: dirY, lx: axes[0] || 0, ly: axes[1] || 0, rx: axes[2] || 0, ry: axes[3] || 0
     };
@@ -603,8 +610,8 @@
     GP.heldPrev = {};
     GP.navDir = null;
     GP.navNextAt = 0;
-    GP.ltPrev = false;
-    GP.rtPrev = false;
+    GP.typePrevHeld = false;
+    GP.typeNextHeld = false;
     GP.lastInput = null;
   }
 
@@ -727,8 +734,8 @@
       GP.padMapping = pad.mapping || '';
       GP.heldPrev = {};
       GP.navDir = null;
-      GP.ltPrev = false;
-      GP.rtPrev = false;
+      GP.typePrevHeld = false;
+      GP.typeNextHeld = false;
       GP.lastInput = null;
       updateStatusButton();
       setInputMode('gamepad');
@@ -964,8 +971,8 @@
       mapRow([{ text: 'B', cls: 'b' }], '返回 / 取消', '关闭弹窗、返回上一页；键盘打开时取消输入'),
       mapRow([{ text: 'X', cls: 'x' }], '快捷操作', '卡片快捷安装或启动；任务暂停 / 继续；键盘退格'),
       mapRow([{ text: 'Y', cls: 'y' }], '切换热度筛选', '商城与类型页在「最新 / 周热度 / 全部热度」之间循环；键盘打开时仍用于切换字符页'),
-      mapRow([{ text: 'LB', cls: 'gp-pill' }, { text: 'RB', cls: 'gp-pill' }], '切换页面', '商城 · 库 · 下载；安装弹窗内切换版本；键盘切页'),
-      mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '切换类型 / 封面', '商城与类型页切换游戏类型页面；本地库切换封面大图游戏；其他页面整页滚动'),
+      mapRow([{ text: 'LB', cls: 'gp-pill' }, { text: 'RB', cls: 'gp-pill' }], '切换类型 / 封面', '商城与类型页切换游戏类型页面；本地库切换封面大图游戏；其他页面按住整页滚动'),
+      mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '切换页面', '商城 · 库 · 下载；安装弹窗内切换版本；键盘切页'),
       mapRow([{ text: '右摇杆', cls: 'gp-pill' }], '连续滚动', '上下滚动页面、详情或弹窗内容'),
       mapRow([{ text: '≡', cls: 'gp-pill' }], '菜单 / 设置', '打开设置与连接状态；键盘中为完成输入'),
       mapRow([{ text: '⧉', cls: 'gp-pill' }], '全屏 / 窗口', '切换无边框全屏模式与原来的窗口模式；本说明可在设置页中打开')
@@ -979,7 +986,7 @@
           '<div class="gp-help-caption"><b>' + esc(title) + '</b>' + esc(sub) + '</div></div>' +
         '<div class="gp-map-grid">' + rows + '</div>' +
       '</div>' +
-      '<div class="gp-help-tip"><b>启动页：</b>有本地游戏时进入本地库并聚焦最近游玩；没有本地游戏时进入商城「全部游戏」页。<b>本说明：</b>按 Start 打开设置，点击「手柄说明」即可随时查看。搜索可聚焦顶栏放大镜后按 A 打开键盘；键盘内 Y 与 LB / RB 仍可切换字符页。</div>' +
+      '<div class="gp-help-tip"><b>启动页：</b>有本地游戏时进入本地库并聚焦最近游玩；没有本地游戏时进入商城「全部游戏」页。<b>本说明：</b>按 Start 打开设置，点击「手柄说明」即可随时查看。搜索可聚焦顶栏放大镜后按 A 打开键盘；键盘内 Y 与 LT / RT 仍可切换字符页。</div>' +
       '<div class="gp-help-foot"><span>支持标准映射（Xbox / XInput）手柄 · 左摇杆死区 0.55 · 方向首次 360ms / 连发 125ms</span>' +
         '<button type="button" class="btn btn-secondary btn-small" data-gp-help-close="1">关闭 (B)</button></div>' +
     '</div></div>';
@@ -1108,7 +1115,7 @@
         '<div class="gp-head-status"><i class="dot"></i>' + esc(vkTargetLabel(vk.targetId)) + '</div></div>' +
         '<span class="online-pill">' + esc(vk.value ? vk.value.length + ' 个字符' : '等待输入') + '</span></div>' +
       '<div class="vk-display" id="vk-display"><span class="vk-value">' + valueHtml + '</span><span class="vk-caret"></span></div>' +
-      '<div class="vk-toolbar"><div class="vk-modes">' + tabs + '</div><div class="vk-toolbar-note"><b>Y</b> 或 <b>LB / RB</b> 切换键盘页 · <b>Start</b> 完成</div></div>' +
+      '<div class="vk-toolbar"><div class="vk-modes">' + tabs + '</div><div class="vk-toolbar-note"><b>Y</b> 或 <b>LT / RT</b> 切换键盘页 · <b>Start</b> 完成</div></div>' +
       suggestHtml +
       '<div class="vk-keys">' + grid + '</div>' +
       '<div class="vk-actions">' +
@@ -1281,7 +1288,7 @@
     const fullLabel = state.windowFullScreen ? '窗口' : '全屏';
     if (GP.vkFlag) {
       return [
-        [A, '输入'], [X, '退格'], [Y, '切换键盘'], [LB, RB, '切换页'], [START, '完成'], [B, '取消']
+        [A, '输入'], [X, '退格'], [Y, '切换键盘'], [LT, RT, '切换页'], [START, '完成'], [B, '取消']
       ];
     }
     if (GP.helpOpen) return [[A, '关闭'], [B, '关闭']];
@@ -1290,12 +1297,12 @@
       if (modal.type === 'install') {
         const active = document.activeElement;
         const onSelect = active && active.id === 'install-pkg-select';
-        return [[A, onSelect ? '切换版本' : '确认'], [LB, RB, '切换版本'], [B, '取消'], [VIEW, fullLabel]];
+        return [[A, onSelect ? '切换版本' : '确认'], [LT, RT, '切换版本'], [B, '取消'], [VIEW, fullLabel]];
       }
       if (modal.type === 'settings') return [[A, '编辑 / 切换'], [B, '关闭'], [VIEW, fullLabel]];
       if (modal.type === 'lightbox') {
         const many = Array.isArray(modal.images) && modal.images.length > 1;
-        return many ? [[LB, RB, '切换图片'], [A, '选择'], [B, '关闭']] : [[A, '关闭'], [B, '关闭']];
+        return many ? [[LT, RT, '切换图片'], [A, '选择'], [B, '关闭']] : [[A, '关闭'], [B, '关闭']];
       }
       return [[A, '确认'], [B, '取消']];
     }
@@ -1311,8 +1318,8 @@
       items.push([A, onCard ? '详情' : (onGenre ? '筛选' : '选择')]);
       if (quick) items.push([X, quick.label]);
       items.push([Y, '热度']);
-      items.push([LB, RB, '切换']);
-      items.push([LT, RT, '切换类型']);
+      items.push([LT, RT, '切换']);
+      items.push([LB, RB, '切换类型']);
       items.push([START, '设置']);
       items.push([VIEW, fullLabel]);
       return items;
@@ -1320,7 +1327,7 @@
     if (view === 'browse') {
       const items = [[A, (onChip || onGenre) ? '筛选' : (onCard ? '详情' : '选择')]];
       if (quick) items.push([X, quick.label]);
-      items.push([B, '返回'], [Y, '热度'], [LB, RB, '切换'], [LT, RT, '切换类型'], [VIEW, fullLabel]);
+      items.push([B, '返回'], [Y, '热度'], [LT, RT, '切换'], [LB, RB, '切换类型'], [VIEW, fullLabel]);
       return items;
     }
     if (view === 'library') {
@@ -1331,22 +1338,22 @@
       const aLabel = onHero ? (heroAction === 'launch-local' ? '启动' : (heroAction === 'open-local-detail' ? '详情' : '选择')) : (onLibCard ? '详情' : '选择');
       const items = [[A, aLabel]];
       if (quick && !(onHero && heroAction === 'launch-local' && quick.label === '启动')) items.push([X, quick.label]);
-      items.push([LB, RB, '切换']);
-      if (state.library.items.length > 1) items.push([LT, RT, '切换封面']);
-      else items.push([LT, RT, '翻页']);
+      items.push([LT, RT, '切换']);
+      if (state.library.items.length > 1) items.push([LB, RB, '切换封面']);
+      else items.push([LB, RB, '翻页']);
       items.push([START, '设置'], [VIEW, fullLabel]);
       return items;
     }
     if (view === 'downloads') {
       const items = [[A, '选择']];
       if (quick) items.push([X, quick.label]);
-      items.push([LB, RB, '切换'], [START, '设置'], [VIEW, fullLabel]);
+      items.push([LT, RT, '切换'], [START, '设置'], [VIEW, fullLabel]);
       return items;
     }
     if (view === 'detail') {
       const items = [[A, '选择']];
       if (quick) items.push([X, quick.label]);
-      items.push([B, '返回'], [LB, RB, '切换'], [VIEW, fullLabel]);
+      items.push([B, '返回'], [LT, RT, '切换'], [VIEW, fullLabel]);
       return items;
     }
     return [[A, '选择'], [B, '返回'], [VIEW, fullLabel]];
@@ -1426,18 +1433,20 @@
     const main = document.getElementById('main');
     const libraryMode = !GP.vkFlag && !GP.helpOpen && !state.modal && state.view === 'library' && state.library.items.length > 1;
     const storeMode = !GP.vkFlag && !GP.helpOpen && !state.modal && (state.view === 'store' || state.view === 'browse');
-    const rtEdge = input.rt > 0.35 && !GP.rtPrev;
-    const ltEdge = input.lt > 0.35 && !GP.ltPrev;
+    // v1.13 remap: LB/RB now do what LT/RT used to do here (type pages, hero
+    // covers, and scrolling other pages); LT/RT switch pages in processButtons.
+    const nextEdge = !!input.typeNext && !GP.typeNextHeld;
+    const prevEdge = !!input.typePrev && !GP.typePrevHeld;
     if (libraryMode) {
-      if (rtEdge) rotateHero(1);
-      if (ltEdge) rotateHero(-1);
+      if (nextEdge) rotateHero(1);
+      if (prevEdge) rotateHero(-1);
     } else if (storeMode) {
-      if (rtEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
+      if (nextEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
         rememberCurrentGenrePage();
         const target = window.__epicOde.cycleStoreGenre(1);
         if (target) { GP.pendingGenreFocus = String(target); haptic('light'); }
       }
-      if (ltEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
+      if (prevEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
         rememberCurrentGenrePage();
         const target = window.__epicOde.cycleStoreGenre(-1);
         if (target) { GP.pendingGenreFocus = String(target); haptic('light'); }
@@ -1445,12 +1454,12 @@
     } else {
       const target = getScrollContainer();
       if (target) {
-        const amount = Math.max(0, input.rt - 0.25) - Math.max(0, input.lt - 0.25);
+        const amount = (input.typeNext ? 1 : 0) - (input.typePrev ? 1 : 0);
         if (Math.abs(amount) > 0.02) target.scrollTop += amount * 900 * dt;
       }
     }
-    GP.rtPrev = input.rt > 0.35;
-    GP.ltPrev = input.lt > 0.35;
+    GP.typeNextHeld = !!input.typeNext;
+    GP.typePrevHeld = !!input.typePrev;
   }
 
   function processAnalogScroll(input, dt) {
@@ -1470,8 +1479,8 @@
     if (readInput(input, 'y')) pressY();
     if (readInput(input, 'x')) pressX();
     if (readInput(input, 'a')) pressA();
-    if (readInput(input, 'lb')) cycleTabs(-1);
-    if (readInput(input, 'rb')) cycleTabs(1);
+    if (readInput(input, 'pagePrev')) cycleTabs(-1);
+    if (readInput(input, 'pageNext')) cycleTabs(1);
   }
 
   function scheduleLoop() {

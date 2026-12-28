@@ -21,10 +21,10 @@ function buildTopbarShell() {
       '</button>' +
       '<div class="topbar-nav-zone">' +
         '<nav class="topnav" aria-label="主导航">' +
-          '<span class="gp-ctx-hint gp-page-key" aria-hidden="true"><span class="gp-glyph gp-pill">LB</span></span>' +
+          '<span class="gp-ctx-hint gp-page-key" aria-hidden="true"><span class="gp-glyph gp-pill">LT</span></span>' +
           '<button type="button" class="topnav-item" data-action="nav" data-nav="store" data-route="store">' + icon('store', 15) + '<span>商城</span></button>' +
           '<button type="button" class="topnav-item" data-action="nav" data-nav="library" data-route="library">' + icon('library', 15) + '<span>库</span> <span id="nav-library-count" class="topnav-count">0</span></button>' +
-          '<span class="gp-ctx-hint gp-page-key" aria-hidden="true"><span class="gp-glyph gp-pill">RB</span></span>' +
+          '<span class="gp-ctx-hint gp-page-key" aria-hidden="true"><span class="gp-glyph gp-pill">RT</span></span>' +
         '</nav>' +
         '<div class="top-search" id="top-search">' +
           '<form id="global-search-form" class="search-box" role="search" autocomplete="off">' +
@@ -208,7 +208,7 @@ function renderGenreRail(categories, options) {
   const activeId = opts.activeId != null ? String(opts.activeId) : '';
   const keep = opts.keepSearch ? ' data-keep-search="1"' : '';
   let html = '<div class="genre-rail-wrap">' +
-    '<span class="gp-ctx-hint gp-rail-key" aria-hidden="true"><span class="gp-glyph gp-pill">LT</span></span>' +
+    '<span class="gp-ctx-hint gp-rail-key" aria-hidden="true"><span class="gp-glyph gp-pill">LB</span></span>' +
     '<button type="button" class="rail-btn prev" data-action="scroll-genre-rail" data-dir="-1" data-gp-skip="1" title="向左" aria-label="向左滚动类型">' + icon('chevron-left', 18) + '</button>' +
     '<div class="genre-rail' + (opts.activeId != null ? ' has-active' : '') + '" tabindex="-1"' + (opts.activeId != null ? ' data-center-active="1"' : '') + '>';
   if (opts.includeAll) {
@@ -228,7 +228,7 @@ function renderGenreRail(categories, options) {
   });
   return html + '</div>' +
     '<button type="button" class="rail-btn next" data-action="scroll-genre-rail" data-dir="1" data-gp-skip="1" title="向右" aria-label="向右滚动类型">' + icon('chevron-right', 18) + '</button>' +
-    '<span class="gp-ctx-hint gp-rail-key" aria-hidden="true"><span class="gp-glyph gp-pill">RT</span></span></div>';
+    '<span class="gp-ctx-hint gp-rail-key" aria-hidden="true"><span class="gp-glyph gp-pill">RB</span></span></div>';
 }
 
 function renderRankingTabs() {

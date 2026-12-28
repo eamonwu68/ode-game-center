@@ -2,7 +2,9 @@
 /**
  * v1.11 features regression (Windows, isolated ODE runtime/profile; requires network for Store/detail):
  *  1. Unified Store: /store is a legacy alias to #/browse "全部游戏"; All + each genre share one page template.
- *  2. RT/LT switches genre pages with focus on the new active tab, visible/centered in the horizontal rail.
+ *  2. LB/RB switches genre pages (v1.13 remap; previously RT/LT) with focus on the new
+ *     active tab, visible/centered in the horizontal rail.
+ *  2b. LT/RT triggers now switch pages/tabs (formerly LB/RB); LB/RB switches type pages/hero covers.
  *  3. Y cycles ranking filters (最新 → 周热度 → 全部热度 → 最新) on Store/category pages; no VK/search from Y.
  *  4. View toggles borderless fullscreen/windowed; help moved to Settings → 手柄按键说明.
  *  5. Online detail "安装包" section lives in the right column (aside), not at the bottom of the main column.
@@ -58,7 +60,7 @@ async function main() {
   const allPage = await page.evaluate(() => { const tr = document.querySelector('.browse-title-row'); const rr = document.querySelector('.browse-head .genre-rail-wrap'); const sr = document.querySelector('.browse-title-sort-row'); const kr = document.querySelector('.rank-tabs'); const t = tr.getBoundingClientRect(); const r = rr.getBoundingClientRect(); const k = kr.getBoundingClientRect(); return { view: __epicOde.state.view, cat: __epicOde.state.browse.cat, hash: location.hash, title: (document.querySelector('.browse-title-row h1') || {}).innerText || '', activeGenre: (document.querySelector('.genre-tile.active') || {}).getAttribute ? document.querySelector('.genre-tile.active').getAttribute('data-cat') : '', genreCount: document.querySelectorAll('.browse-head .genre-tile').length, rankingTabs: Array.from(document.querySelectorAll('.rank-tab')).map(t => t.innerText.trim()), oldStore: !!document.querySelector('.store-page'), oldMasthead: /按类型|在线游戏/.test(document.body.innerText), activeNav: (document.querySelector('.topnav-item.active') || {}).getAttribute ? document.querySelector('.topnav-item.active').getAttribute('data-nav') : '', pageClass: document.querySelector('.browse-page') ? 'browse-page' : '', titleLayout: { inSameRowAsRanking: !!(tr && sr && sr.contains(tr) && sr.contains(kr)), belowGenreRail: t.top >= r.bottom - 1, sameLineDelta: Math.abs(t.top - k.top), titleLeftOfRanking: t.left < k.left, railBottom: Math.round(r.bottom), titleTop: Math.round(t.top), rankTop: Math.round(k.top) } }; });
   check('Store opens directly on the unified 全部游戏 page (All tile active, ranking tabs, no separate home/masthead)', allPage.view === 'browse' && allPage.cat === '5' && allPage.title === '全部游戏' && allPage.activeGenre === '5' && allPage.genreCount >= 3 && allPage.rankingTabs.join('|') === '最新|周热度|全部热度' && allPage.oldStore === false && allPage.oldMasthead === false && allPage.activeNav === 'store' && allPage.pageClass === 'browse-page', allPage);
   check('page title (全部游戏 / 动作冒险 etc.) sits below the genre tabs and shares a row with the ranking tabs on the left', allPage.titleLayout.inSameRowAsRanking && allPage.titleLayout.belowGenreRail && allPage.titleLayout.sameLineDelta <= 12 && allPage.titleLayout.titleLeftOfRanking, allPage.titleLayout);
-  check('contextual gamepad hints are icon-only keycaps (LB/RB around page tabs, LT/RT around genre rail, Y beside ranking tabs) and stay hidden before controller mode is active', ctxHintsOff.length === 5 && ctxHintsOff.every(h => h.display === 'none') && ctxHintsOff.map(h => h.text).sort().join('|') === 'LB|LT|RB|RT|Y' && ctxHintsOff.filter(h => /gp-page-key/.test(h.cls)).length === 2 && ctxHintsOff.filter(h => /gp-rail-key/.test(h.cls)).length === 2 && ctxHintsOff.filter(h => /gp-rank-hint/.test(h.cls)).length === 1 && (await page.evaluate(() => document.querySelectorAll('.gp-ctx-label').length === 0)), ctxHintsOff);
+  check('contextual gamepad hints are icon-only keycaps (LT/RT around page tabs, LB/RB around genre rail, Y beside ranking tabs) and stay hidden before controller mode is active', ctxHintsOff.length === 5 && ctxHintsOff.every(h => h.display === 'none') && ctxHintsOff.map(h => h.text).sort().join('|') === 'LB|LT|RB|RT|Y' && ctxHintsOff.filter(h => /gp-page-key/.test(h.cls)).length === 2 && ctxHintsOff.filter(h => /gp-rail-key/.test(h.cls)).length === 2 && ctxHintsOff.filter(h => /gp-rank-hint/.test(h.cls)).length === 1 && (await page.evaluate(() => document.querySelectorAll('.gp-ctx-label').length === 0)), ctxHintsOff);
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-all-games-page.png') });
   await page.evaluate(() => __epicOde.navigate('/store'));
   await page.waitForFunction(() => location.hash === '#/browse' && __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && !!document.querySelector('.browse-page .game-card'), null, { timeout: 25000 });
@@ -71,8 +73,8 @@ async function main() {
   await page.waitForFunction(() => GamepadUI.getStatus().connected === true && GamepadUI.getStatus().inputMode === 'gamepad', null, { timeout: 6000 });
   await page.waitForTimeout(600);
   const ctxHintsOn = await readCtxHints();
-  const ctxPositions = await page.evaluate(() => { const top = document.querySelector('.topnav'); const rail = document.querySelector('.genre-rail-wrap'); const ranks = document.querySelector('.rank-tabs'); const p = Array.from(document.querySelectorAll('.gp-page-key')); const r = Array.from(document.querySelectorAll('.gp-rail-key')); const y = document.querySelector('.rank-tabs .gp-rank-hint'); return { pageKeysInTopnav: p.length === 2 && p.every(x => top.contains(x)) && p[0].innerText.trim() === 'LB' && p[1].innerText.trim() === 'RB', railKeysInRail: r.length === 2 && r.every(x => rail.contains(x)) && r[0].innerText.trim() === 'LT' && r[1].innerText.trim() === 'RT' && r[0].getBoundingClientRect().left < document.querySelector('.genre-rail').getBoundingClientRect().left && r[1].getBoundingClientRect().left > document.querySelector('.genre-rail').getBoundingClientRect().right - 2, rankKeyBesideTabs: !!y && ranks.contains(y) && y.innerText.trim() === 'Y' && y.getBoundingClientRect().left < ranks.querySelector('.rank-tab').getBoundingClientRect().left }; });
-  check('activating gamepad mode shows only the key icons: LB left / RB right of page tabs, LT left / RT right of genre rail, Y beside ranking tabs', ctxHintsOn.length === 5 && ctxHintsOn.every(h => h.display !== 'none') && ctxHintsOn.map(h => h.text).sort().join('|') === 'LB|LT|RB|RT|Y' && ctxPositions.pageKeysInTopnav && ctxPositions.railKeysInRail && ctxPositions.rankKeyBesideTabs, { hints: ctxHintsOn, positions: ctxPositions });
+  const ctxPositions = await page.evaluate(() => { const top = document.querySelector('.topnav'); const rail = document.querySelector('.genre-rail-wrap'); const ranks = document.querySelector('.rank-tabs'); const p = Array.from(document.querySelectorAll('.gp-page-key')); const r = Array.from(document.querySelectorAll('.gp-rail-key')); const y = document.querySelector('.rank-tabs .gp-rank-hint'); return { pageKeysInTopnav: p.length === 2 && p.every(x => top.contains(x)) && p[0].innerText.trim() === 'LT' && p[1].innerText.trim() === 'RT', railKeysInRail: r.length === 2 && r.every(x => rail.contains(x)) && r[0].innerText.trim() === 'LB' && r[1].innerText.trim() === 'RB' && r[0].getBoundingClientRect().left < document.querySelector('.genre-rail').getBoundingClientRect().left && r[1].getBoundingClientRect().left > document.querySelector('.genre-rail').getBoundingClientRect().right - 2, rankKeyBesideTabs: !!y && ranks.contains(y) && y.innerText.trim() === 'Y' && y.getBoundingClientRect().left < ranks.querySelector('.rank-tab').getBoundingClientRect().left }; });
+  check('activating gamepad mode shows only the key icons: LT left / RT right of page tabs, LB left / RB right of genre rail, Y beside ranking tabs', ctxHintsOn.length === 5 && ctxHintsOn.every(h => h.display !== 'none') && ctxHintsOn.map(h => h.text).sort().join('|') === 'LB|LT|RB|RT|Y' && ctxPositions.pageKeysInTopnav && ctxPositions.railKeysInRail && ctxPositions.rankKeyBesideTabs, { hints: ctxHintsOn, positions: ctxPositions });
   const focusInfo = () => page.evaluate(() => {
     const active = document.activeElement; const tile = active && active.closest ? active.closest('.genre-tile') : null; const rail = document.querySelector('.genre-rail');
     const ar = tile ? tile.getBoundingClientRect() : null; const rr = rail ? rail.getBoundingClientRect() : null; const tr = document.querySelector('.topbar') ? document.querySelector('.topbar').getBoundingClientRect() : null;
@@ -81,36 +83,59 @@ async function main() {
   const initialFocus = await focusInfo();
   check('with a controller connected, the active 全部游戏 tab is focused and visible in the rail', initialFocus.isActiveTile && initialFocus.tileCat === '5' && initialFocus.inRail && initialFocus.inViewport, initialFocus);
 
-  /* ---------- 2. RT/LT genre switching with correct visible focus ---------- */
+  /* ---------- 2. LB/RB genre switching (v1.13 remap) with correct visible focus ---------- */
   const tiles = await page.evaluate(() => Array.from(document.querySelectorAll('.genre-rail .genre-tile')).map(t => ({ cat: t.getAttribute('data-cat'), name: (t.querySelector('.genre-name') || {}).innerText.trim() })));
   check('the unified genre rail lists 全部类型 plus at least 5 game types', tiles.length >= 6 && tiles[0].cat === '5' && /全部类型/.test(tiles[0].name), tiles.slice(0, 4));
   let expected = 0;
   const stepGenre = async (dir, holdMs, restMs) => {
     expected = (expected + dir + tiles.length) % tiles.length;
-    await press(dir > 0 ? BTN.RT : BTN.LT, holdMs, restMs);
+    await press(dir > 0 ? BTN.RB : BTN.LB, holdMs, restMs);
     await page.waitForFunction(({ cat, loading }) => __epicOde.state.view === 'browse' && __epicOde.state.browse.cat === cat && !__epicOde.state.browse.loading && !!document.querySelector('.genre-tile.active[data-cat="' + cat + '"]'), { cat: tiles[expected].cat, loading: false }, { timeout: 20000 });
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.waitForTimeout(230);
     return focusInfo();
   };
   let f = await stepGenre(1);
-  check('RT on 全部游戏 moves to the next game-type page and keeps focus on the new active tab', f.tileCat === tiles[expected].cat && f.isActiveTile && f.tileName === tiles[expected].name && f.inRail && f.inViewport && /LT RT 切换类型/.test(f.hints) && /Y 热度/.test(f.hints), { expected: tiles[expected], focus: f });
+  check('RB on 全部游戏 moves to the next game-type page and keeps focus on the new active tab', f.tileCat === tiles[expected].cat && f.isActiveTile && f.tileName === tiles[expected].name && f.inRail && f.inViewport && /LT RT 切换 LB RB 切换类型/.test(f.hints) && /Y 热度/.test(f.hints), { expected: tiles[expected], focus: f });
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-genre-focus.png') });
   const scrollSteps = []; let allFocusOk = f.isActiveTile && f.inRail && f.inViewport;
   for (let i = 0; i < 5; i += 1) { f = await stepGenre(1, 90, 160); const ok = f.isActiveTile && f.tileCat === tiles[expected].cat && f.inRail && f.inViewport; allFocusOk = allFocusOk && ok; scrollSteps.push({ i: i + 1, expected: tiles[expected].cat, ok, tileCat: f.tileCat, activeStyle: f.activeStyle, activeClass: f.activeClass, inRail: f.inRail, inViewport: f.inViewport, railScroll: f.rail && f.rail.scrollLeft, tileLeft: f.tileRect && f.tileRect.left, railLeft: f.rail && f.rail.left }); }
-  check('repeated RT through off-screen types keeps the focused active tab visible inside the horizontally scrolled rail (no hidden focus)', allFocusOk && expected === 6, { expectedIndex: expected, cat: f.tileCat, railScroll: f.rail && f.rail.scrollLeft, tileRect: f.tileRect, rail: f.rail, steps: scrollSteps });
-  // holding RT advances exactly one tab
+  check('repeated RB through off-screen types keeps the focused active tab visible inside the horizontally scrolled rail (no hidden focus)', allFocusOk && expected === 6, { expectedIndex: expected, cat: f.tileCat, railScroll: f.rail && f.rail.scrollLeft, tileRect: f.tileRect, rail: f.rail, steps: scrollSteps });
+  // holding RB advances exactly one tab
   const beforeHold = expected; f = await stepGenre(1, 620, 280); await page.waitForTimeout(350);
   const holdState = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat'), focus: document.activeElement && document.activeElement.getAttribute('data-cat') }));
-  check('holding RT switches only one type tab and leaves focus on that tab', expected === beforeHold + 1 && holdState.cat === tiles[expected].cat && holdState.focus === tiles[expected].cat, { expected: tiles[expected], state: holdState });
-  // LT back one, then continue to All, then wrap to last with LT
+  check('holding RB switches only one type tab and leaves focus on that tab', expected === beforeHold + 1 && holdState.cat === tiles[expected].cat && holdState.focus === tiles[expected].cat, { expected: tiles[expected], state: holdState });
+  // LB back one, then continue to All, then wrap to last with LB
   f = await stepGenre(-1); let backOk = f.isActiveTile && f.tileCat === tiles[expected].cat && f.inRail && f.inViewport;
   while (expected !== 0) { f = await stepGenre(-1, 80, 130); backOk = backOk && f.isActiveTile && f.tileCat === tiles[expected].cat && f.inRail && f.inViewport; }
-  check('LT returns through previous types to 全部游戏 with visible active-tab focus at each step', backOk && expected === 0 && f.tileCat === '5', { cat: f.tileCat, railScroll: f.rail && f.rail.scrollLeft });
+  check('LB returns through previous types to 全部游戏 with visible active-tab focus at each step', backOk && expected === 0 && f.tileCat === '5', { cat: f.tileCat, railScroll: f.rail && f.rail.scrollLeft });
   f = await stepGenre(-1);
-  check('LT from 全部游戏 wraps to the last game type and scrolls the rail so the focused tab is fully visible', expected === tiles.length - 1 && f.tileCat === tiles[tiles.length - 1].cat && f.isActiveTile && f.inRail && f.inViewport && f.rail.scrollLeft > 0, { cat: f.tileCat, left: f.tileRect && f.tileRect.left, rail: f.rail });
+  check('LB from 全部游戏 wraps to the last game type and scrolls the rail so the focused tab is fully visible', expected === tiles.length - 1 && f.tileCat === tiles[tiles.length - 1].cat && f.isActiveTile && f.inRail && f.inViewport && f.rail.scrollLeft > 0, { cat: f.tileCat, left: f.tileRect && f.tileRect.left, rail: f.rail });
   f = await stepGenre(1);
-  check('RT from the last type wraps back to 全部游戏 and restores visible focus there', expected === 0 && f.tileCat === '5' && f.isActiveTile && f.inRail && f.inViewport, { cat: f.tileCat, rail: f.rail });
+  check('RB from the last type wraps back to 全部游戏 and restores visible focus there', expected === 0 && f.tileCat === '5' && f.isActiveTile && f.inRail && f.inViewport, { cat: f.tileCat, rail: f.rail });
+
+  /* ---------- 2b. v1.13 swapped roles: LT/RT switch pages, LB/RB switch types/covers ---------- */
+  await press(BTN.RT);
+  await page.waitForFunction(() => __epicOde.state.view === 'library' && !!document.querySelector('#hero') && document.querySelectorAll('#hero .hero-dot').length >= 2, null, { timeout: 15000 });
+  await page.waitForTimeout(500);
+  const afterNextPage = await page.evaluate(() => ({ view: __epicOde.state.view, cat: __epicOde.state.browse.cat, hash: location.hash, modal: __epicOde.state.modal ? __epicOde.state.modal.type : null, hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim(), hero: __epicOde.state.libHeroIndex, heroCount: document.querySelectorAll('#hero .hero-dot').length }));
+  check('RT (formerly next type) now switches to the next page: Browse → Library, and the selected genre page stays unchanged', afterNextPage.view === 'library' && afterNextPage.cat === '5' && afterNextPage.hash === '#/library' && afterNextPage.modal === null && /LT RT 切换 LB RB 切换封面/.test(afterNextPage.hints), afterNextPage);
+  const heroBefore = await page.evaluate(() => ({ index: __epicOde.state.libHeroIndex, view: __epicOde.state.view, count: document.querySelectorAll('#hero .hero-dot').length }));
+  await press(BTN.LB);
+  await page.waitForTimeout(350);
+  const heroAfter = await page.evaluate(() => ({ index: __epicOde.state.libHeroIndex, view: __epicOde.state.view, hash: location.hash }));
+  check('LB in the Library now switches the large hero cover instead of switching pages (view stays in Library, cover index changes)', heroBefore.view === 'library' && heroAfter.view === 'library' && heroAfter.hash === '#/library' && heroAfter.index !== heroBefore.index && heroAfter.index >= 0 && heroAfter.index < heroBefore.count, { before: heroBefore, after: heroAfter });
+  await press(BTN.RT, 620, 280);
+  await page.waitForFunction(() => __epicOde.state.view === 'downloads', null, { timeout: 10000 });
+  await page.waitForTimeout(250);
+  const heldRt = await page.evaluate(() => ({ view: __epicOde.state.view, hash: location.hash, hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
+  await press(BTN.LT);
+  await page.waitForFunction(() => __epicOde.state.view === 'library', null, { timeout: 10000 });
+  await press(BTN.LT);
+  await page.waitForFunction(() => __epicOde.state.view === 'browse' && location.hash === '#/browse' && !__epicOde.state.browse.loading && !!document.querySelector('.browse-page .game-card'), null, { timeout: 20000 });
+  await page.waitForTimeout(350);
+  const backToBrowse = await page.evaluate(() => ({ view: __epicOde.state.view, hash: location.hash, cat: __epicOde.state.browse.cat, title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim(), hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
+  check('holding RT switches only one page (Library → Downloads, no auto-repeat); LT walks back Downloads → Library → Browse and the genre page is still 全部游戏', heldRt.view === 'downloads' && /LT RT 切换/.test(heldRt.hints) && backToBrowse.view === 'browse' && backToBrowse.cat === '5' && backToBrowse.title === '全部游戏' && /LT RT 切换 LB RB 切换类型/.test(backToBrowse.hints), { heldRt, backToBrowse });
 
   /* ---------- 3. Y cycles ranking pages instead of opening search ---------- */
   f = await stepGenre(1); // stay on first category so ranking must preserve the chosen type
@@ -136,7 +161,7 @@ async function main() {
   check('D-pad navigation selects a game card on the current type page (test precondition for page memory)', selectedTarget.focusIsCard && !!selectedTarget.cardId && selectedTarget.cat === catBeforeRanking && selectedTarget.scrollTop > 0, selectedTarget);
   f = await stepGenre(1, 90, 180);
   const newPageFocus = await page.evaluate(() => ({ cat: __epicOde.state.browse.cat, activeTileFocus: !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('genre-tile') && document.activeElement.classList.contains('active')) }));
-  check('RT to a not-yet-remembered type page still starts on its active genre tab', newPageFocus.cat === tiles[expected].cat && newPageFocus.activeTileFocus === true, newPageFocus);
+  check('RB to a not-yet-remembered type page still starts on its active genre tab', newPageFocus.cat === tiles[expected].cat && newPageFocus.activeTileFocus === true, newPageFocus);
   f = await stepGenre(-1, 90, 200);
   const restoredTarget = await page.evaluate(() => { const a = document.activeElement; const card = a && a.closest ? a.closest('[data-game-card]') : null; const main = document.getElementById('main'); return { key: a && a.getAttribute ? a.getAttribute('data-gp-key') : '', cardId: card ? card.getAttribute('data-game-id') : '', focusIsCard: !!card, gpFocused: !!(a && a.classList && a.classList.contains('gp-focused')), scrollTop: main ? main.scrollTop : 0, cat: __epicOde.state.browse.cat }; });
   check('returning to a type page restores the previously selected game card and its scroll position (not reset to the top/first item)', restoredTarget.cat === catBeforeRanking && restoredTarget.focusIsCard && restoredTarget.gpFocused && restoredTarget.cardId === selectedTarget.cardId && restoredTarget.key === selectedTarget.key && Math.abs(restoredTarget.scrollTop - selectedTarget.scrollTop) <= 3, { before: selectedTarget, restored: restoredTarget });
@@ -173,9 +198,30 @@ async function main() {
   await page.waitForTimeout(250);
   const helpInfo = await page.evaluate(() => { const rows = Array.from(document.querySelectorAll('#gp-help-layer .gp-map-row')).map(r => r.innerText.replace(/\s+/g, ' ').trim()); return { rows, tip: (document.querySelector('#gp-help-layer .gp-help-tip') || {}).innerText || '', settingsBehind: __epicOde.state.modal && __epicOde.state.modal.type === 'settings' }; });
   check('Settings has a 手柄按键说明 entry that opens the updated help overlay', settingsHelpBtn.present === true && /手柄按键说明/.test(settingsHelpBtn.text) && /Y 切换热度筛选/.test(helpInfo.rows.join(' | ')) && /⧉ 全屏 \/ 窗口/.test(helpInfo.rows.join(' | ')) && /手柄说明/.test(helpInfo.tip) && !/⧉ 本说明/.test(helpInfo.rows.join(' | ')) && helpInfo.settingsBehind === true, { button: settingsHelpBtn.text, rows: helpInfo.rows.slice(4, 8), tip: helpInfo.tip.slice(0, 100) });
+  const helpRows = helpInfo.rows.join(' | ');
+  check('help overlay documents the swapped v1.13 mapping: LB/RB switch 类型 / 封面, LT/RT switch 页面 (versions / keyboard pages)', helpInfo.rows.some(r => /^LB RB 切换类型 \/ 封面/.test(r) && /切换游戏类型页面/.test(r) && /本地库切换封面大图游戏/.test(r) && /其他页面按住整页滚动/.test(r)) && helpInfo.rows.some(r => /^LT RT 切换页面/.test(r) && /商城 · 库 · 下载；安装弹窗内切换版本；键盘切页/.test(r)) && /键盘内 Y 与 LT \/ RT 仍可切换字符页/.test(helpInfo.tip) && !/LB RB 切换页面/.test(helpRows) && !/LT RT 切换类型/.test(helpRows), { rows: helpInfo.rows.slice(4, 8), tip: helpInfo.tip.slice(-60) });
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-help-in-settings.png') });
   await press(BTN.B);
   await page.waitForFunction(() => !document.getElementById('gp-help-layer') && __epicOde.state.modal && __epicOde.state.modal.type === 'settings', null, { timeout: 5000 });
+  // v1.13: in the controller keyboard, LT/RT now switch character pages (formerly LB/RB).
+  const pathFocus = await page.evaluate(() => { const el = document.getElementById('settings-download-path'); if (!el) return false; el.focus(); return document.activeElement === el; });
+  await press(BTN.A);
+  await page.waitForFunction(() => !!document.getElementById('gp-vk-layer') && !!document.querySelector('.vk-key'), null, { timeout: 5000 });
+  await page.waitForTimeout(250);
+  const vkState = () => page.evaluate(() => ({ vk: !!document.getElementById('gp-vk-layer'), mode: document.querySelector('.vk-mode-tab.active') ? document.querySelector('.vk-mode-tab.active').innerText.trim() : '', hints: document.getElementById('gp-hintbar').innerText.replace(/\s+/g, ' ').trim() }));
+  const vk0 = await vkState();
+  await press(BTN.LB, 420, 220);
+  const vkAfterLb = await vkState();
+  await press(BTN.RT);
+  await page.waitForTimeout(220);
+  const vkAfterRt = await vkState();
+  await press(BTN.LT);
+  await page.waitForTimeout(220);
+  const vkAfterLt = await vkState();
+  check('in the controller keyboard, LT/RT now switch character pages (字母 → 数字 → 字母), LB no longer switches them, and the hint says LT RT 切换页', pathFocus === true && vk0.vk === true && vk0.mode === '字母' && /LT RT 切换页/.test(vk0.hints) && vkAfterLb.mode === '字母' && vkAfterRt.mode === '数字' && vkAfterLt.mode === '字母', { vk0, vkAfterLb, vkAfterRt, vkAfterLt });
+  await press(BTN.B);
+  await page.waitForFunction(() => !document.getElementById('gp-vk-layer') && __epicOde.state.modal && __epicOde.state.modal.type === 'settings', null, { timeout: 5000 });
+  await page.waitForTimeout(250);
   await press(BTN.B);
   await page.waitForFunction(() => !__epicOde.state.modal, null, { timeout: 5000 });
   check('B closes help back to Settings and B again closes Settings', true, 'closed');
@@ -211,6 +257,15 @@ async function main() {
   });
   check('online detail places 安装包 as the first card in the right column, not in the main column and no longer under media/about', detailLayout.inSide && detailLayout.inMain === false && detailLayout.sideFirstChild === true && detailLayout.packageRows === pkgCount && detailLayout.installButtons === pkgCount && /^安装包/.test(detailLayout.heading) && detailLayout.mainSections.join('|') === '关于这款游戏|预告与画面' && detailLayout.mainSections.indexOf('安装包') < 0 && detailLayout.duplicateIds === 1 && detailLayout.geometry.pkgLeft >= detailLayout.geometry.sideLeft && detailLayout.geometry.pkgRight <= detailLayout.geometry.sideRight + 1 && detailLayout.geometry.pkgLeft > detailLayout.geometry.mainRight && detailLayout.geometry.pkgTop <= detailLayout.geometry.infoTop, detailLayout);
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-detail-right-install.png') });
+  // v1.13: LB/RB now scroll non-catalog pages (formerly the analog LT/RT scrolling).
+  await page.evaluate(() => { document.getElementById('main').scrollTop = 0; });
+  await page.waitForTimeout(250);
+  const scrollStart = await page.evaluate(() => ({ top: document.getElementById('main').scrollTop, max: document.getElementById('main').scrollHeight - document.getElementById('main').clientHeight, view: __epicOde.state.view }));
+  await press(BTN.RB, 520, 260);
+  const scrollDown = await page.evaluate(() => ({ top: document.getElementById('main').scrollTop }));
+  await press(BTN.LB, 300, 260);
+  const scrollUp = await page.evaluate(() => document.getElementById('main').scrollTop);
+  check('on a detail page (not Store/Library), holding RB scrolls the page down and LB scrolls back up — shoulders replace the old trigger scrolling', scrollStart.view === 'detail' && scrollStart.max > 100 && scrollDown.top > scrollStart.top + 50 && scrollUp < scrollDown.top - 20, { scrollStart, scrollDown, scrollUp });
   check('no page/console errors during v1.11 feature checks', errors.length === 0, errors.slice(0, 5));
 
   fs.mkdirSync(path.join(ROOT, 'verification'), { recursive: true });
