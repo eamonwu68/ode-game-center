@@ -38,6 +38,8 @@ $env:ODE_TEST_USERDATA = 'E:/GameTools/epic-ode-dev/userdata'
 
 `v19-lightbox-store-e2e.mjs`、`v18-ui-fixes-e2e.mjs` 会最大化窗口到约 2560 宽并访问联网商店/在线详情；不要同时操作这台桌面的同一窗口。`v19-features-e2e.mjs` 会启动假 `DummyGame.exe`（`cmd.exe` 副本）并在结束时 `taskkill /IM DummyGame.exe /F`；运行前确认没有其他同名假进程在跑。
 
+`v110-features-e2e.mjs` 会实际进入 2560×1440 无边框全屏数秒（按显示器自动适配；退出时恢复窗口位置），不会修改游戏库/账号/评价数据；通过 `WM_GETICON` 读取窗口图标并与 exe 图标对比；需要至少 2 个本地游戏与联网访问商城/在线详情图库。它会把截图与提取的窗口图标写入本地忽略的 `screenshots/` 目录。所有测试仅针对隔离的 `ODE_RUNTIME_EXE` / `ODE_TEST_USERDATA`，不要指向真实 profile；测试结束后清理 `verification/` 之外的临时 fixture。
+
 ## 运行示例
 
 ```powershell
@@ -46,19 +48,21 @@ node tests/v19-lightbox-store-e2e.mjs
 node tests/v18-ui-fixes-e2e.mjs
 node tests/gamepad-e2e.mjs
 node tests/gamepad-suspend-e2e.mjs
+node tests/v110-features-e2e.mjs
 ```
 
 各脚本如何断言、需要哪些 fixture 见脚本头注释；测试结果写入被 `.gitignore` 忽略的 `verification/`，不要提交真实环境输出。
 
 ## v1.9.0 本地验证摘要
 
-2026-12-26 在隔离开发环境与最终 v1.9.0 安装包（临时安装到含空格目录、隔离 profile 副本 + fixture）上分别运行：
+2026-12-28 在隔离开发环境与最终 v1.10.0 安装包（临时安装到含空格目录、隔离 profile 副本）上运行：
 
 | 用例 | 结果 |
 | --- | --- |
-| `tests/v19-features-e2e.mjs` | 29/29 |
-| `tests/v19-lightbox-store-e2e.mjs` | 12/12（最终包场景为 3 张截图，覆盖滚轮循环） |
-| `tests/v18-ui-fixes-e2e.mjs` | 28/28（v1.9.0 开发运行时） |
-| `tests/gamepad-e2e.mjs` | 69/69（注入标准映射 Xbox 手柄，非实体硬件） |
+| `tests/v110-features-e2e.mjs` | 23/23（开发环境与最终安装包各一次；含真实无边框全屏、F11/Esc、LT/RT、图片、窗口图标） |
+| `tests/v19-lightbox-store-e2e.mjs` | 12/12（v1.10.0 开发环境与最终包各一次） |
+| `tests/v18-ui-fixes-e2e.mjs` | 28/28（v1.10.0 开发运行时） |
+| `tests/gamepad-e2e.mjs` | 70/70（v1.10.0 开发运行时；注入标准映射 Xbox 手柄，非实体硬件） |
+| `tests/v19-features-e2e.mjs` | 29/29（v1.9.0 基线，v1.10.0 未改动其覆盖的数据功能） |
 
 未在真实游戏库上执行修复、清理、导入或卸载；真实账号凭据不属于本仓库测试范围。

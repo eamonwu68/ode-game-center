@@ -80,7 +80,7 @@ try {
   # Keep repair tooling + metadata on disk for future upgrades.
   $toolsDir = Join-Path $InstallDir 'tools'
   New-Item -ItemType Directory -Path $toolsDir -Force | Out-Null
-  foreach ($name in @('patcher.js', 'asar-archive.js', 'bootstrap.ps1', '7za.exe', '7za-LICENSE.txt')) {
+  foreach ($name in @('patcher.js', 'patch-ode-main.js', 'asar-archive.js', 'bootstrap.ps1', '7za.exe', '7za-LICENSE.txt')) {
     $src = Join-Path $PayloadDir ('tools\' + $name)
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $toolsDir $name) -Force }
   }

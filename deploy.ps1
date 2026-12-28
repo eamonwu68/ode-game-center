@@ -64,6 +64,12 @@ if ($Restore) {
 }
 
 if (-not (Test-Path -LiteralPath $AsarPath)) { throw "Built app.asar not found: $AsarPath" }
+$iconSource = Join-Path $PSScriptRoot 'assets\ode-game-center.ico'
+$iconTarget = Join-Path $OdeDir 'ode-game-center.ico'
+if (Test-Path -LiteralPath $iconSource) {
+  Copy-Item -LiteralPath $iconSource -Destination $iconTarget -Force
+  Write-Host "Controller icon ready: $iconTarget"
+}
 $backupDir = Split-Path -Parent $BackupPath
 if (-not (Test-Path -LiteralPath $BackupPath)) {
   New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
@@ -90,7 +96,7 @@ if (-not $NoShortcut) {
   $shortcut = $ws.CreateShortcut($lnk)
   $shortcut.TargetPath = $exe
   $shortcut.WorkingDirectory = $OdeDir
-  $shortcut.IconLocation = "$exe,0"
+  $shortcut.IconLocation = if (Test-Path -LiteralPath $iconTarget) { "$iconTarget,0" } else { "$exe,0" }
   $shortcut.Description = 'ODE Game Center - Epic style game storefront for ODE'
   $shortcut.Save()
   Write-Host "Desktop shortcut ready: $lnk"

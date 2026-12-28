@@ -45,6 +45,7 @@ function buildTopbarShell() {
       '<div class="win-controls">' +
         '<button type="button" class="win-btn" data-action="minimize-window" title="最小化">' + icon('minimize', 15) + '</button>' +
         '<button type="button" class="win-btn" id="win-max-btn" data-action="maximize-window" title="最大化">' + icon('maximize', 14) + '</button>' +
+        '<button type="button" class="win-btn" id="win-full-btn" data-action="toggle-fullscreen" title="全屏 (F11)" aria-label="全屏">' + icon('fullscreen', 14) + '</button>' +
         '<button type="button" class="win-btn close" data-action="close-window" title="关闭">' + icon('close', 15) + '</button>' +
       '</div>' +
     '</div>';
@@ -77,10 +78,18 @@ function updateTopbarView() {
     winBtn.innerHTML = icon(state.windowMaximized ? 'restore' : 'maximize', 14);
     winBtn.title = state.windowMaximized ? '还原' : '最大化';
   }
-  [['#app', state.windowMaximized ? 'maximized' : null]].forEach(function (pair) {
-    const node = document.querySelector(pair[0]);
-    if (node) node.classList.toggle('maximized', !!pair[1]);
-  });
+  const fullBtn = document.getElementById('win-full-btn');
+  if (fullBtn) {
+    fullBtn.innerHTML = icon(state.windowFullScreen ? 'fullscreen-exit' : 'fullscreen', 14);
+    fullBtn.title = state.windowFullScreen ? '退出全屏 (F11)' : '全屏 (F11)';
+    fullBtn.setAttribute('aria-label', state.windowFullScreen ? '退出全屏' : '全屏');
+    fullBtn.setAttribute('aria-pressed', state.windowFullScreen ? 'true' : 'false');
+  }
+  const appNode = document.getElementById('app');
+  if (appNode) {
+    appNode.classList.toggle('maximized', !!state.windowMaximized);
+    appNode.classList.toggle('fullscreen', !!state.windowFullScreen);
+  }
   const input = document.getElementById('global-search');
   const clearBtn = document.getElementById('search-clear-btn');
   if (input) {
@@ -408,7 +417,7 @@ function renderLibraryCard(item, index) {
   const health = state.libraryHealth[String(item.id)] || localHealthOf(item);
   return '<div class="lib-card' + (running ? ' is-running' : '') + (index === 0 ? ' is-top' : '') + (health.ok ? '' : ' is-invalid') + '" data-library-card data-local-id="' + esc(item.id) + '" title="' + esc((health.ok ? '' : health.label + ' · ') + (installedAt ? '安装于 ' + installedAt + ' · ' : '') + (item.installpath || '')) + '">' +
     '<div class="lib-art-wrap">' +
-      (img ? '<img class="lib-art" src="' + esc(img) + '" alt="" loading="lazy" draggable="false">' : '<span class="lib-art-placeholder">' + icon('gamepad', 36) + '</span>') +
+      (img ? '<img class="lib-art" src="' + esc(img) + '" alt="" decoding="async" draggable="false">' : '<span class="lib-art-placeholder">' + icon('gamepad', 36) + '</span>') +
       '<div class="lib-shade"></div>' +
       (!health.ok ? '<span class="lib-status lib-invalid" title="' + esc(health.label) + '">' + icon('alert', 11) + '路径失效</span>' : (running ? '<span class="lib-status lib-running" title="运行中"><i class="dot"></i>正在游玩</span>' : (recent ? '<span class="lib-status lib-recent"><i class="dot"></i>最近游玩</span>' : ''))) +
       '<div class="lib-info"><div class="lib-title" title="' + esc(parts.full) + '">' + esc(parts.main) + '</div>' +
@@ -791,7 +800,7 @@ function renderGameDetailPage() {
             '</div>';
           }).join('') +
           gallery.map(function (url, i) {
-            return '<button type="button" class="gallery-item media-image" data-action="open-lightbox" data-url="' + esc(url) + '"><img src="' + esc(url) + '" alt="" loading="lazy" draggable="false"><span class="media-index">' + (i + 1) + '</span></button>';
+            return '<button type="button" class="gallery-item media-image" data-action="open-lightbox" data-url="' + esc(url) + '"><img src="' + esc(url) + '" alt="" decoding="async" draggable="false"><span class="media-index">' + (i + 1) + '</span></button>';
           }).join('') + '</div></section>' : '') +
         '<section class="content-section" id="packages"><h2>安装包' + (packages.length ? ' <span class="count">' + packages.length + '</span>' : '') + '</h2>' +
           packagesHtml +

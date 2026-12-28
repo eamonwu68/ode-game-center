@@ -55,6 +55,8 @@ async function main() {
     const pruned = cards.filter(c => c.classList.contains('is-pruned'));
     return { cards: cards.length, images: document.querySelectorAll('.game-art').length, placeholders: document.querySelectorAll('.game-card-placeholder').length, pruned: pruned.length, prunedWithImg: pruned.filter(c => c.querySelector('img')).length, visible: vis.length, visiblePruned: vis.filter(c => c.classList.contains('is-pruned')).length, visibleMissingImg: vis.filter(c => { const im = c.querySelector('.game-art'); return !im || !im.complete || !im.naturalWidth; }).length, scrollTop: Math.round(main.scrollTop), scrollHeight: main.scrollHeight };
   });
+  const waitVisibleLoaded = () => page.waitForFunction(() => { const vh = innerHeight; const vis = Array.from(document.querySelectorAll('.game-card')).filter(c => { const r = c.getBoundingClientRect(); return r.bottom > 80 && r.top < vh - 10; }); return vis.length > 0 && vis.every(c => { const im = c.querySelector('.game-art'); return !!(im && im.complete && im.naturalWidth > 0); }); }, null, { timeout: 15000 });
+  await waitVisibleLoaded();
   const bottom1 = await readWindow();
   check('after scrolling far down a long Store list, far off-screen cards become lightweight placeholders with their images and DOM removed', bottom1.cards >= 96 && bottom1.pruned >= 8 && bottom1.placeholders === bottom1.pruned && bottom1.prunedWithImg === 0 && bottom1.images < bottom1.cards - bottom1.pruned + 1, { cards: bottom1.cards, images: bottom1.images, pruned: bottom1.pruned, placeholders: bottom1.placeholders, prunedWithImg: bottom1.prunedWithImg });
   check('every visible Store card remains restored with its image loaded at rest', bottom1.visible >= 12 && bottom1.visiblePruned === 0 && bottom1.visibleMissingImg === 0, { visible: bottom1.visible, visiblePruned: bottom1.visiblePruned, visibleMissingImg: bottom1.visibleMissingImg });
@@ -62,10 +64,13 @@ async function main() {
   await page.evaluate(() => { document.getElementById('main').scrollTop = 0; });
   await page.waitForTimeout(800);
   const top = await readWindow();
+  await waitVisibleLoaded();
+  const topAfterLoaded = await readWindow();
   const topCards = await page.evaluate(() => Array.from(document.querySelectorAll('.game-card')).slice(0, 8).map(c => ({ pruned: c.classList.contains('is-pruned'), complete: (() => { const im = c.querySelector('.game-art'); return !!(im && im.complete && im.naturalWidth > 0); })() })));
-  check('scrolling back to the top restores the previously pruned cards and their images; far bottom cards remain lightweight', topCards.every(c => !c.pruned && c.complete) && top.pruned >= 4 && top.visiblePruned === 0 && top.visibleMissingImg === 0, { topPruned: top.pruned, images: top.images, cards: top.cards, first8: topCards });
+  check('scrolling back to the top restores the previously pruned cards and their images; far bottom cards remain lightweight', topCards.every(c => !c.pruned && c.complete) && topAfterLoaded.pruned >= 4 && topAfterLoaded.visiblePruned === 0 && topAfterLoaded.visibleMissingImg === 0, { topPruned: top.pruned, images: top.images, cards: top.cards, first8: topCards });
   await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; });
   await page.waitForTimeout(900);
+  await waitVisibleLoaded();
   const bottom2 = await readWindow();
   check('scrolling back to the bottom restores those cards again with images loaded and prunes the far top cards', bottom2.pruned >= 4 && bottom2.visiblePruned === 0 && bottom2.visibleMissingImg === 0 && bottom2.images > 0, { pruned: bottom2.pruned, images: bottom2.images, visible: bottom2.visible, missing: bottom2.visibleMissingImg });
 

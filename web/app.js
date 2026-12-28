@@ -462,6 +462,126 @@
     state.libHeroIndex = 0;
   }
 
+  function cycleLibraryHero(direction) {
+    const items = orderedLibraryItems();
+    if (items.length < 2) return false;
+    const delta = Number(direction) < 0 ? -1 : 1;
+    const current = Math.max(0, Math.min(Number(state.libHeroIndex) || 0, items.length - 1));
+    selectLibraryHero((current + delta + items.length) % items.length);
+    return true;
+  }
+
+  /* ---------- window chrome / true borderless fullscreen ---------- */
+  let appWindowRef = null;
+  let windowStateBound = false;
+  let borderlessSnapshot = null;
+
+  function getAppWindow() {
+    if (appWindowRef && !appWindowRef.isDestroyed()) return appWindowRef;
+    try { appWindowRef = remote && remote.getCurrentWindow ? remote.getCurrentWindow() : null; } catch (e) { appWindowRef = null; }
+    return appWindowRef;
+  }
+
+  function syncWindowStateFrom(win) {
+    const w = win || getAppWindow();
+    if (!w) return;
+    try {
+      if (!state.windowFullScreen) state.windowMaximized = !!w.isMaximized();
+    } catch (e) { /* window may be closing */ }
+    updateTopbarView();
+  }
+
+  function bindWindowStateEvents() {
+    const win = getAppWindow();
+    if (!win || windowStateBound) { if (win) syncWindowStateFrom(win); return; }
+    windowStateBound = true;
+    ['maximize', 'unmaximize', 'restore', 'minimize', 'show'].forEach(function (name) {
+      try { win.on(name, function () { syncWindowStateFrom(win); }); } catch (e) { /* optional event */ }
+    });
+    syncWindowStateFrom(win);
+  }
+
+  function fullscreenDisplayBounds(win) {
+    try {
+      const scr = remote && remote.screen;
+      if (scr && typeof scr.getDisplayMatching === 'function') {
+        const d = scr.getDisplayMatching(win.getBounds());
+        if (d && d.bounds) return { x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height };
+      }
+    } catch (e) { /* fall back below */ }
+    // Fallback for environments where remote.screen is unavailable.
+    const scale = window.devicePixelRatio || 1;
+    return { x: 0, y: 0, width: Math.round(screen.width * scale), height: Math.round(screen.height * scale) };
+  }
+
+  function enterBorderlessFullscreen(win) {
+    const prev = {
+      bounds: win.getBounds(),
+      maximized: win.isMaximized(),
+      alwaysOnTop: win.isAlwaysOnTop(),
+      resizable: win.isResizable()
+    };
+    const target = fullscreenDisplayBounds(win);
+    try {
+      if (prev.maximized) {
+        win.unmaximize();
+        // Electron 13's getNormalBounds() returns the work-area bounds for
+        // this frameless window, so capture the actual restore bounds right
+        // after unmaximizing (before we stretch it to the full display).
+        try { prev.normalBounds = win.getBounds(); } catch (e1) { prev.normalBounds = prev.bounds; }
+      }
+      if (typeof win.setMenuBarVisibility === 'function') win.setMenuBarVisibility(false);
+      // A transparent/frameless Electron window on Windows does not report
+      // isFullScreen() even though setFullScreen resizes it. Drive a real
+      // borderless full-display mode explicitly: cover the entire monitor
+      // (including the taskbar area) and stay above the shell while active.
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.setBounds(target, false);
+      borderlessSnapshot = prev;
+      state.windowFullScreen = true;
+      state.windowMaximized = false;
+      updateTopbarView();
+      setTimeout(function () { updateGenreRailButtons(); scheduleAutoFill(); }, 60);
+      return true;
+    } catch (e) {
+      borderlessSnapshot = null;
+      try { win.setAlwaysOnTop(!!prev.alwaysOnTop); win.setBounds(prev.normalBounds || prev.bounds, false); if (prev.maximized) win.maximize(); } catch (e2) { /* best effort */ }
+      state.windowFullScreen = false;
+      updateTopbarView();
+      showToast('进入全屏失败：' + String(e && e.message || e), 'error', 2800);
+      return false;
+    }
+  }
+
+  function exitBorderlessFullscreen(win) {
+    const prev = borderlessSnapshot || { bounds: win.getBounds(), maximized: false, alwaysOnTop: false, resizable: true };
+    borderlessSnapshot = null;
+    state.windowFullScreen = false;
+    try {
+      win.setAlwaysOnTop(!!prev.alwaysOnTop);
+      if (prev.maximized) {
+        // Re-create the maximized state from the original normal bounds so
+        // Windows/Electron can still restore/unmaximize normally afterwards.
+        win.setBounds(prev.normalBounds || prev.bounds, false);
+        win.maximize();
+      } else {
+        win.setBounds(prev.bounds, false);
+      }
+      state.windowMaximized = !!prev.maximized;
+    } catch (e) { showToast('退出全屏失败：' + String(e && e.message || e), 'error', 2600); }
+    updateTopbarView();
+    setTimeout(function () { updateGenreRailButtons(); scheduleAutoFill(); }, 60);
+    return true;
+  }
+
+  function toggleFullScreen(force) {
+    const win = getAppWindow();
+    if (!win) { showToast('当前窗口不支持全屏', 'error', 2200); return false; }
+    const want = typeof force === 'boolean' ? force : !state.windowFullScreen;
+    if (want === !!state.windowFullScreen) return true;
+    return want ? enterBorderlessFullscreen(win) : exitBorderlessFullscreen(win);
+  }
+
   /* ---------- routing ---------- */
   function defaultHomePath() {
     return state.libraryLoaded && state.library.items.length > 0 ? '/library' : '/store';
@@ -1979,6 +2099,22 @@
     } catch (e) { rail.scrollLeft += dir * Math.max(260, rail.clientWidth * 0.72); }
   }
 
+  function cycleStoreGenre(direction) {
+    if (state.view !== 'store' && state.view !== 'browse') return false;
+    const tiles = Array.prototype.slice.call(document.querySelectorAll('.genre-rail .genre-tile[data-action="open-category"]')).filter(function (tile) {
+      return !tile.disabled && tile.offsetParent !== null;
+    });
+    if (tiles.length < 2) return false;
+    const delta = Number(direction) < 0 ? -1 : 1;
+    let current = -1;
+    for (let i = 0; i < tiles.length; i += 1) if (tiles[i].classList.contains('active')) current = i;
+    const next = current < 0 ? (delta > 0 ? 0 : tiles.length - 1) : ((current + delta + tiles.length) % tiles.length);
+    const tile = tiles[next];
+    if (!tile) return false;
+    tile.click();
+    return true;
+  }
+
   /* ---------- event handling ---------- */
   async function handleClick(event) {
     const actionEl = event.target.closest ? event.target.closest('[data-action]') : null;
@@ -2142,7 +2278,11 @@
       if (panel && panel.classList.contains('open') && input) { try { input.focus(); } catch (e) { /* ignore */ } }
     }
     else if (action === 'minimize-window') ipc.send('task', { type: 'windowmin' });
-    else if (action === 'maximize-window') ipc.send('task', { type: 'windowmax' });
+    else if (action === 'maximize-window') {
+      ipc.send('task', { type: 'windowmax' });
+      setTimeout(function () { syncWindowStateFrom(getAppWindow()); }, 120);
+    }
+    else if (action === 'toggle-fullscreen') toggleFullScreen();
     else if (action === 'close-window') ipc.send('task', { type: 'closeWin' });
   }
 
@@ -2217,6 +2357,11 @@
       cycleLightbox(key === 'ArrowRight' ? 1 : -1);
       return;
     }
+    if (key === 'F11') {
+      event.preventDefault();
+      toggleFullScreen();
+      return;
+    }
     if (key === 'Escape') {
       if (state.modal) {
         if (state.modal.type !== 'install' || !state.modal.busy) { event.preventDefault(); closeModal(); }
@@ -2224,6 +2369,8 @@
         event.preventDefault(); closeGlobalSearch(true);
       } else if (document.getElementById('library-search-box') && document.getElementById('library-search-box').classList.contains('open')) {
         event.preventDefault(); closeLibrarySearch(true);
+      } else if (state.windowFullScreen) {
+        event.preventDefault(); toggleFullScreen(false);
       } else if (state.view === 'detail') {
         event.preventDefault(); goBack();
       }
@@ -2246,7 +2393,11 @@
     document.addEventListener('touchend', handleLightboxTouchEnd, { passive: false });
     document.addEventListener('dblclick', function (event) {
       if (!event.target.closest) return;
-      if (event.target.closest('.topbar') && !event.target.closest('button,input,form,a')) ipc.send('task', { type: 'windowmax' });
+      if (state.windowFullScreen) return;
+      if (event.target.closest('.topbar') && !event.target.closest('button,input,form,a')) {
+        ipc.send('task', { type: 'windowmax' });
+        setTimeout(function () { syncWindowStateFrom(getAppWindow()); }, 120);
+      }
     });
     document.addEventListener('error', function (event) {
       const t = event.target;
@@ -2288,6 +2439,7 @@
     window.addEventListener('resize', function () {
       updateGenreRailButtons();
       scheduleAutoFill();
+      if (!state.windowFullScreen) syncWindowStateFrom(getAppWindow());
       if (state.view === 'store' || state.view === 'browse') { restoreAllPrunedGameCards(); scheduleCardWindowing(40); }
     });
     const refreshAfterBackground = function () {
@@ -2447,6 +2599,7 @@
     initialized = true;
     loadPrefs();
     buildTopbarShell();
+    bindWindowStateEvents();
     bindIpc();
     bindDomEvents();
     if (window.PlaytimeTracker) PlaytimeTracker.setChangeHandler(onPlaytimeChanged);
@@ -2500,6 +2653,9 @@
     openGameById: openGameById,
     openLocalDetail: openLocalDetail,
     selectLibraryHero: selectLibraryHero,
+    cycleLibraryHero: cycleLibraryHero,
+    cycleStoreGenre: cycleStoreGenre,
+    toggleFullScreen: toggleFullScreen,
     maybeShowOnboarding: maybeShowOnboarding,
     openInstallModal: openInstallModal,
     openSettingsModal: openSettingsModal,

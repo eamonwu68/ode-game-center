@@ -64,6 +64,10 @@ a { color: inherit; text-decoration: none; }
   isolation: isolate;
 }
 .app.maximized { border-radius: 0; }
+.app.fullscreen { border-radius: 0; }
+.app.fullscreen .win-btn[data-action="minimize-window"],
+.app.fullscreen #win-max-btn { display: none; }
+.app.fullscreen .topbar { -webkit-app-region: no-drag; }
 .app.booting .topbar { display: none; }
 .main {
   height: 100vh;

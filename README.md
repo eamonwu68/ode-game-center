@@ -19,7 +19,7 @@
 
 ## 最新版本
 
-- **v1.9.0（build 15）** · Windows 10/11 x64 · 安装包约 0.85 MB（不含 ODE 本体）
+- **v1.10.0（build 16）** · Windows 10/11 x64 · 安装包约 0.88 MB（不含 ODE 本体）
 - **[⬇ 下载安装包](https://github.com/eamonwu68/ode-game-center/releases/latest)**（GitHub Releases，附带 `SHA256SUMS.txt` 与 `latest.json`）
 - 也可以直接查看 [`release/RELEASE_NOTES.md`](release/RELEASE_NOTES.md) 和 [`CHANGELOG.md`](CHANGELOG.md)
 - 历史版本号、构建号、安装包文件名与 SHA-256 都保存在 [`release/release-history.json`](release/release-history.json)
@@ -47,6 +47,9 @@
 ### 界面与导航
 
 - **启动页自适应**：本地库为空时默认进入游戏商店，有本地游戏时默认进入 Epic 风格本地游戏库大图轮播与收藏卡片。
+- **RT / LT 扳机导航**：商城与类型页用 RT/LT 切换游戏类型页面（全部类型→各类型循环）；本地游戏库用 RT/LT 切换封面大图（看得到大图的 hero 轮播，自动首尾循环）；按住只切换一次，不连发。其他页面仍可用扳机滚动。
+- **真正的无边框全屏**：标题栏新增全屏按钮，也可用 F11 进入/退出、Esc 退出。对 ODE 的透明无边框窗口直接进入覆盖整个显示器（包括任务栏区域）的置顶全屏，并更新全屏 UI；退出时恢复原来的窗口位置、大小以及进入前的最大化状态。最大化→全屏→退出→还原仍可正常操作。
+- **加载图标 / 品牌 logo**：ODE 主进程创建加载小窗口时在首帧前就把窗口/任务栏/Alt-Tab 图标设为项目绿色手柄（不再显示官方 exe 的盾牌）；保留原绿色手柄 logo，按键位置整体略微上移，使布局更接近真实手柄。
 - **游戏商店**：在线目录页、横向彩色类型卡片、最新/周热度/全部热度排序、增量加载与大窗口自适应；无「查看全部」等冗余标题层级。
 - **详情页**：在线与本地详情左上角返回按钮悬浮在顶栏下方，下滑不消失；高清截图/预告片（HLS）播放与系统浏览器外链。
 - **截图灯箱**：左右按钮、键盘 ←/→、手柄 LB/RB 循环切换；底部缩略图条点击直达；鼠标滚轮与触屏左右滑动切换；计数与 Esc/B 关闭。
@@ -77,7 +80,7 @@
 ### 性能
 
 - **商城长列表窗口化**：离视口较远的卡片替换为轻量占位并释放图片与 DOM，滑回时从内存数据即时恢复；可见卡片图片保持加载。该机制不是磁盘图片缓存。
-- 保留 v1.8 的大窗口卡片插画即时加载（不使用原生 `loading="lazy"`），避免滚动时空白/闪烁；本地库卡片悬停时启动图标不抖动。
+- 保留 v1.8 的大窗口卡片插画即时加载（不使用原生 `loading="lazy"`），并移除**本地库封面与在线详情截图**上残留的 `loading="lazy"`；在 2560×1440 真无边框全屏下，11 张本地库封面、17 张在线详情截图与所有可见商城卡图全部加载完成（无可见缺图）。
 
 ---
 
@@ -144,14 +147,15 @@ npm run check          # 语法 + JSON 版本/发布元数据一致性，无需 
 
 `tests/` 里的 E2E 用例是 Windows 本机回归，**不会在 GitHub Actions 上运行**：它们需要一份从 ODE 运行时复制的隔离程序目录（`ODE_RUNTIME_EXE`）、隔离的 userData（`ODE_TEST_USERDATA`，脚本会拒绝真实用户目录）以及部分用例所需的假游戏 fixture/联网。完整说明见 [`docs/TESTING.md`](docs/TESTING.md)。
 
-当前 v1.9.0 的本地回归结果（2026-12-26，隔离环境与最终安装包各跑一次）：
+当前 v1.10.0 的本地回归结果（2026-12-28，隔离开发环境与最终 1.10.0 安装包）：
 
 | 用例 | 结果 |
 | --- | --- |
-| `tests/v19-features-e2e.mjs`（本地库体检/修复/清理/占用/选项/备份/外部计时/后台降频） | **29 / 29 通过** |
-| `tests/v19-lightbox-store-e2e.mjs`（灯箱缩略图/滚轮/触屏、商城窗口化） | **12 / 12 通过** |
+| `tests/v110-features-e2e.mjs`（无边框全屏、LT/RT 类型/封面切换、全屏图片加载、窗口图标） | **23 / 23 通过** |
+| `tests/v19-lightbox-store-e2e.mjs`（灯箱缩略图/滚轮/触屏、商城窗口化；在 v1.10.0 上重跑） | **12 / 12 通过** |
 | `tests/v18-ui-fixes-e2e.mjs`（v1.8 UI 修复回归） | **28 / 28 通过** |
-| `tests/gamepad-e2e.mjs`（Xbox 布局手柄全流程，注入标准映射手柄） | **69 / 69 通过** |
+| `tests/gamepad-e2e.mjs`（Xbox 布局手柄全流程，注入标准映射手柄，含新的 LT/RT 类型页断言） | **70 / 70 通过** |
+| `tests/v19-features-e2e.mjs`（v1.9.0 基线：本地库体检/修复/清理/占用/选项/备份/外部计时/后台降频） | **29 / 29 通过（v1.9.0）** |
 
 > 真实环境验收记录、截图与本地开发日志含个人路径/游玩数据，因此不进入公共仓库；`verification/`、`screenshots/`、`.local-notes/` 已在 `.gitignore` 中忽略。测试仅使用隔离 profile；**禁止**把 `ODE_TEST_USERDATA` 指向真实用户目录，也不要让 fixture 指向真实游戏文件。
 
@@ -168,6 +172,7 @@ npm run check          # 语法 + JSON 版本/发布元数据一致性，无需 
 ├─ tools/
 │  ├─ asar-archive.js      无依赖 ASAR 读写（安装时使用）
 │  ├─ patcher.js           安装时写入界面层、保留 legacy.html、隔离 productName
+│  ├─ patch-ode-main.js   共享主进程补丁：在 BrowserWindow 首帧前注入项目窗口图标
 │  ├─ bootstrap.ps1        安装核心：下载/校验官方 ODE → 7-Zip 解压 → 应用补丁
 │  ├─ ui-files.mjs         共享界面文件清单与版本脚本生成
 │  └─ check.mjs            仓库语法与版本一致性校验（npm run check）
@@ -176,8 +181,9 @@ npm run check          # 语法 + JSON 版本/发布元数据一致性，无需 
 │  ├─ README-install.txt   随安装包交付的说明
 │  └─ ode-baseline.json    官方 ODE 基线版本、SHA-256 与官方入口
 ├─ tests/                  本地 Windows 端到端回归用例
+│  └─ v110-features-e2e.mjs 全屏 / RT-LT / 图片加载 / 窗口图标回归
 ├─ docs/                   测试与发布维护文档
-├─ assets/                 项目图标
+├─ assets/                 项目图标（PNG 512 + 多尺寸 ICO；原绿色手柄 logo，按键上移）
 ├─ release/                版本元数据（latest.json / history / notes / SHA256SUMS）；安装包只放 GitHub Releases
 ├─ build.mjs               构建 app.asar
 ├─ release.mjs             版本递增、校验与安装包构建

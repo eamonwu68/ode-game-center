@@ -192,7 +192,7 @@ async function main() {
     check('Xbox standard-mapping controller is detected', s.connected === true && s.inputMode === 'gamepad');
     check('controller UI switches on: status chip, body class and hint bar', (await page.evaluate(() => document.body.classList.contains('gamepad-mode') && document.getElementById('gp-status-btn').classList.contains('connected'))) && s.hintHidden === false);
     check('startup focus is the Launch button of the recently played game’s local hero', s.focus && s.focus.action === 'launch-local' && s.heroLocalId === expectedFirst.id && s.gpFocusCount === 1 && (await page.evaluate(() => { const a = document.activeElement; return !!(a && a.closest('#hero .hero-actions')); })), { focus: s.focus, hero: s.heroLocalId, expected: expectedFirst.id });
-    check('Library hero hint bar exposes A launch / Y filter / LT RT local carousel', /A 启动/.test(s.hints) && /Y 筛选/.test(s.hints) && /LT RT 本地游戏/.test(s.hints), s.hints);
+    check('Library hero hint bar exposes A launch / Y filter / LT RT switch cover', /A 启动/.test(s.hints) && /Y 筛选/.test(s.hints) && /LT RT 切换封面/.test(s.hints), s.hints);
     await shot('gamepad-library.png');
     await page.evaluate(function () { document.querySelectorAll('.toast').forEach(function (t) { t.remove(); }); });
 
@@ -465,11 +465,14 @@ async function main() {
     s = await info();
     check('LB switches Library → Store, which is a static online catalog without a hero carousel', s.view === 'store' && s.heroLocalId === null && !!(await page.evaluate(() => !document.querySelector('#hero') && !!document.querySelector('.genre-rail') && !document.querySelector('.store-banner'))), s.focus);
     await shot('gamepad-store.png');
-    const storeScrollBefore = await page.evaluate(() => document.getElementById('main').scrollTop);
+    const storeTiles = await page.evaluate(() => Array.from(document.querySelectorAll('.genre-rail .genre-tile')).map(function (t) { return { cat: t.getAttribute('data-cat'), name: (t.querySelector('.genre-name') || {}).innerText || '' }; }));
     await press(BTN.RT, 280, 220);
-    const storeScrollAfterRT = await page.evaluate(() => document.getElementById('main').scrollTop);
-    check('RT now scrolls the Store catalog page (no featured-game carousel)', storeScrollAfterRT > storeScrollBefore, storeScrollBefore + ' → ' + storeScrollAfterRT);
+    await page.waitForFunction(() => window.__epicOde.state.view === 'browse' && !!document.querySelector('.genre-tile.active'), null, { timeout: 8000 });
+    const storeAfterRT = await page.evaluate(() => ({ view: window.__epicOde.state.view, cat: window.__epicOde.state.browse.cat, active: document.querySelector('.genre-tile.active').getAttribute('data-cat'), title: (document.querySelector('.browse-title-row h1') || {}).innerText || '' }));
+    check('RT switches from the Store catalog to the first game-type page', storeTiles.length > 1 && storeAfterRT.view === 'browse' && storeAfterRT.active === storeTiles[0].cat && storeAfterRT.cat === storeTiles[0].cat, { first: storeTiles[0], after: storeAfterRT });
     await press(BTN.LT, 240, 240);
+    await page.waitForFunction(() => window.__epicOde.state.view === 'browse' && !!document.querySelector('.genre-tile.active[data-cat="5"]'), null, { timeout: 8000 });
+    check('LT from the first game-type page goes to the 全部类型 page', await page.evaluate(() => window.__epicOde.state.browse.cat === '5' && /全部游戏/.test((document.querySelector('.browse-title-row h1') || {}).innerText || '')));
     const focusBeforeStick = (await info()).focus ? (await info()).focus.key : '';
     await page.evaluate(() => { window.__mockPad.setAxis(1, 1); });
     await page.waitForTimeout(800);

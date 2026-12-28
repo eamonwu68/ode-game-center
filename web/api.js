@@ -47,6 +47,8 @@ const ICONS = {
   minimize: '<path d="M5 12h14"/>',
   maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
   restore: '<rect x="8" y="4" width="12" height="12" rx="1.5"/><rect x="4" y="8" width="12" height="12" rx="1.5"/>',
+  fullscreen: '<path d="M9 4H4v5M15 4h5v5M20 15v5h-5M4 15v5h5"/>',
+  'fullscreen-exit': '<path d="M4 9h5V4M20 9h-5V4M15 20v-5h5M9 20v-5H4"/>',
   folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-12a2 2 0 0 1-2-2V7Z"/>',
   pause: '<rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" stroke="none"/>',
   refresh: '<path d="M20 7v5h-5"/><path d="M4.8 9a8 8 0 0 1 13-2L20 12"/><path d="M4 17v-5h5"/><path d="M19.2 15a8 8 0 0 1-13 2L4 12"/>',
@@ -89,8 +91,8 @@ function logoMark(size) {
   return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 44 44" aria-hidden="true">' +
     '<defs><linearGradient id="ode-logo-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8ff5a"/><stop offset=".55" stop-color="#8df08f"/><stop offset="1" stop-color="#4fe6cf"/></linearGradient></defs>' +
     '<path d="M12.2 11.5h19.6c5.1 0 9.1 3.7 10.1 8.7l1.4 7.7c.8 4.5-4.2 7.1-7.4 3.7l-3.6-4.1H11.7l-3.6 4.1c-3.2 3.4-8.2.8-7.4-3.7l1.4-7.7c1-5 5-8.7 10.1-8.7Z" fill="url(#ode-logo-g)"/>' +
-    '<path d="M14.2 18.8v9M9.7 23.3h9" fill="none" stroke="#0b1017" stroke-width="3.4" stroke-linecap="round"/>' +
-    '<circle cx="29.2" cy="20.2" r="2.1" fill="#0b1017"/><circle cx="33.5" cy="24.5" r="2.1" fill="#0b1017"/><circle cx="24.9" cy="24.5" r="2.1" fill="#0b1017"/>' +
+    '<path d="M14.2 17.4v9M9.7 21.9h9" fill="none" stroke="#0b1017" stroke-width="3.4" stroke-linecap="round"/>' +
+    '<circle cx="29.2" cy="18.8" r="2.1" fill="#0b1017"/><circle cx="33.5" cy="23.1" r="2.1" fill="#0b1017"/><circle cx="24.9" cy="23.1" r="2.1" fill="#0b1017"/>' +
     '</svg>';
 }
 
@@ -262,6 +264,7 @@ const state = {
   modal: null,
   modalToken: 0,
   windowMaximized: false,
+  windowFullScreen: false,
   booted: false,
   config: {},
   prefs: { installPath: '', downloadPath: '', removeInstaller: true, createShortcut: true },

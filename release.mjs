@@ -90,6 +90,7 @@ fs.copyFileSync(path.join(ROOT, 'web', 'index.html'), path.join(payloadDir, 'ind
 const meta = stageUi(path.join(ROOT, 'web'), path.join(payloadDir, 'epic'), versionInfo, { updateFeedUrl: versionInfo.updateFeedUrl || '' });
 fs.copyFileSync(path.join(ROOT, 'tools', 'patcher.js'), path.join(payloadDir, 'tools', 'patcher.js'));
 fs.copyFileSync(path.join(ROOT, 'tools', 'asar-archive.js'), path.join(payloadDir, 'tools', 'asar-archive.js'));
+fs.copyFileSync(path.join(ROOT, 'tools', 'patch-ode-main.js'), path.join(payloadDir, 'tools', 'patch-ode-main.js'));
 // 7-Zip standalone extractor (LGPL) used to unpack the official ODE Setup on
 // the friend's PC without running its installer or touching the registry.
 const sevenZipCandidates = [

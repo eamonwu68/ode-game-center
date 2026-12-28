@@ -662,6 +662,10 @@
   }
 
   function rotateHero(delta) {
+    if (window.__epicOde && typeof window.__epicOde.cycleLibraryHero === 'function') {
+      if (window.__epicOde.cycleLibraryHero(delta)) haptic('light');
+      return;
+    }
     const dots = document.querySelectorAll('#hero .hero-dot');
     if (dots.length < 2) return;
     let current = 0;
@@ -869,7 +873,7 @@
       mapRow([{ text: 'X', cls: 'x' }], '快捷操作', '卡片快捷安装或启动；任务暂停 / 继续；键盘退格'),
       mapRow([{ text: 'Y', cls: 'y' }], '搜索', '呼出手柄键盘搜索 ODE 在线专区或本地库'),
       mapRow([{ text: 'LB', cls: 'gp-pill' }, { text: 'RB', cls: 'gp-pill' }], '切换页面', '商城 · 库 · 下载；安装弹窗内切换版本；键盘切页'),
-      mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '本地轮播与翻页', '主界面顶部切换本地游戏轮播；其他页面整页滚动'),
+      mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '切换类型 / 封面', '商城与类型页切换游戏类型页面；本地库切换封面大图游戏；其他页面整页滚动'),
       mapRow([{ text: '右摇杆', cls: 'gp-pill' }], '连续滚动', '上下滚动页面、详情或弹窗内容'),
       mapRow([{ text: '≡', cls: 'gp-pill' }], '菜单 / 设置', '打开设置与连接状态；键盘中为完成输入'),
       mapRow([{ text: '⧉', cls: 'gp-pill' }], '本说明', '随时打开或关闭这份手柄按键说明')
@@ -1215,7 +1219,7 @@
       if (quick) items.push([X, quick.label]);
       items.push([Y, '搜索']);
       items.push([LB, RB, '切换']);
-      items.push([LT, RT, '翻页']);
+      items.push([LT, RT, '切换类型']);
       items.push([START, '设置']);
       items.push([VIEW, '说明']);
       return items;
@@ -1223,7 +1227,7 @@
     if (view === 'browse') {
       const items = [[A, (onChip || onGenre) ? '筛选' : (onCard ? '详情' : '选择')]];
       if (quick) items.push([X, quick.label]);
-      items.push([B, '返回'], [Y, '搜索'], [LB, RB, '切换'], [VIEW, '说明']);
+      items.push([B, '返回'], [Y, '搜索'], [LB, RB, '切换'], [LT, RT, '切换类型'], [VIEW, '说明']);
       return items;
     }
     if (view === 'library') {
@@ -1235,7 +1239,7 @@
       const items = [[A, aLabel]];
       if (quick && !(onHero && heroAction === 'launch-local' && quick.label === '启动')) items.push([X, quick.label]);
       items.push([Y, '筛选'], [LB, RB, '切换']);
-      if (state.library.items.length > 1) items.push([LT, RT, top ? '本地游戏' : '翻页']);
+      if (state.library.items.length > 1) items.push([LT, RT, '切换封面']);
       else items.push([LT, RT, '翻页']);
       items.push([START, '设置'], [VIEW, '说明']);
       return items;
@@ -1327,10 +1331,20 @@
 
   function processTriggers(input, dt) {
     const main = document.getElementById('main');
-    const heroMode = !GP.vkFlag && !GP.helpOpen && !state.modal && state.view === 'library' && main && main.scrollTop < 80;
-    if (heroMode) {
-      if (input.rt > 0.35 && !GP.rtPrev) rotateHero(1);
-      if (input.lt > 0.35 && !GP.ltPrev) rotateHero(-1);
+    const libraryMode = !GP.vkFlag && !GP.helpOpen && !state.modal && state.view === 'library' && state.library.items.length > 1;
+    const storeMode = !GP.vkFlag && !GP.helpOpen && !state.modal && (state.view === 'store' || state.view === 'browse');
+    const rtEdge = input.rt > 0.35 && !GP.rtPrev;
+    const ltEdge = input.lt > 0.35 && !GP.ltPrev;
+    if (libraryMode) {
+      if (rtEdge) rotateHero(1);
+      if (ltEdge) rotateHero(-1);
+    } else if (storeMode) {
+      if (rtEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
+        if (window.__epicOde.cycleStoreGenre(1)) haptic('light');
+      }
+      if (ltEdge && window.__epicOde && typeof window.__epicOde.cycleStoreGenre === 'function') {
+        if (window.__epicOde.cycleStoreGenre(-1)) haptic('light');
+      }
     } else {
       const target = getScrollContainer();
       if (target) {
@@ -1442,7 +1456,7 @@
       }
       if (GP.inputMode === 'gamepad') {
         const main = document.getElementById('main');
-        const heroMode = !GP.vkFlag && !GP.helpOpen && !state.modal && state.view === 'library' && main && main.scrollTop < 80;
+        const heroMode = !GP.vkFlag && !GP.helpOpen && !state.modal && state.view === 'library' && state.library.items.length > 1;
         if (GP.heroMode !== heroMode) { GP.heroMode = heroMode; updateHints(); }
         processDirections(input, now);
         processTriggers(input, dt);

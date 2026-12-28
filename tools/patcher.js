@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 try { process.noAsar = true; } catch (e) { /* plain Node */ }
 const archive = require('./asar-archive.js');
+const mainPatch = require('./patch-ode-main.js');
 
 function parseArgs(argv) {
   const out = {};
@@ -86,6 +87,21 @@ payloadFiles.forEach(function (entry) {
   files.set(rel, { data: fs.readFileSync(entry.full) });
 });
 if (!indexFromPayload) throw new Error('Patch payload has no index.html');
+
+// Controller icon for the loading window/taskbar, and the main-process patch
+// that passes it to the real ODE BrowserWindow before first paint.
+const iconSource = path.join(payloadDir, 'icon.ico');
+if (!fs.existsSync(iconSource)) throw new Error('Patch payload is missing icon.ico');
+files.set('ode-game-center.ico', { data: fs.readFileSync(iconSource) });
+const backgroundEntry = files.get('background.js');
+if (!backgroundEntry || !backgroundEntry.data) throw new Error('ODE background.js is missing from app.asar');
+const patchedMain = mainPatch.patchBackground(backgroundEntry.data.toString('utf8'));
+if (patchedMain.changed) {
+  files.set('background.js', { data: Buffer.from(patchedMain.code, 'utf8') });
+  console.log('[patcher] applied BrowserWindow controller icon');
+} else {
+  console.log('[patcher] BrowserWindow controller icon already present');
+}
 
 // Isolate this app's profile from an official ODE installation sharing the PC.
 // Electron derives app.getName() and userData from productName in package.json.

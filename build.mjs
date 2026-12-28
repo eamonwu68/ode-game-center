@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { EPIC_FILES, stageUi, readVersionInfo } from './tools/ui-files.mjs';
+import odeMainPatch from './tools/patch-ode-main.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = path.dirname(__filename);
@@ -75,6 +76,13 @@ for (const name of ['index.html']) {
 }
 const versionInfo = readVersionInfo(ROOT);
 const appMeta = stageUi(webDir, epicDir, versionInfo, args['feed-url'] ? { updateFeedUrl: args['feed-url'] } : {});
+// Main-process icon + renderer pairing: give the real ODE BrowserWindow our
+// controller icon before its first paint. The icon is read from inside app.asar.
+const backgroundPath = path.join(stageDir, 'background.js');
+const backgroundEntry = fs.readFileSync(backgroundPath, 'utf8');
+const mainPatch = odeMainPatch.patchBackground(backgroundEntry);
+if (mainPatch.changed) fs.writeFileSync(backgroundPath, mainPatch.code, 'utf8');
+fs.copyFileSync(path.join(ROOT, 'assets', 'ode-game-center.ico'), path.join(stageDir, 'ode-game-center.ico'));
 
 fs.rmSync(outAsar, { force: true });
 await asar.createPackage(stageDir, outAsar);
@@ -89,6 +97,7 @@ const manifest = {
   outputBytes: fs.statSync(outAsar).size,
   appVersion: appMeta.version,
   appBuild: appMeta.build,
+  mainPatch: { windowIcon: 'ode-game-center.ico', backgroundChanged: mainPatch.changed },
   newUiFiles: ['index.html'].concat(EPIC_FILES.map(function (name) { return 'epic/' + name; })),
   originalUiPreservedAs: 'legacy.html'
 };
