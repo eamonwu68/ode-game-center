@@ -393,7 +393,7 @@
   }
 
   function genrePageKey() {
-    return String(state.browse.cat || '5') + '|' + String(state.browse.q || '');
+    return String(state.browse.cat || '5') + '|' + String(state.browse.q || '') + '|' + String(normalizeRanking(state.browse.ranking));
   }
 
   function rememberCurrentGenrePage() {
@@ -412,6 +412,17 @@
     return key;
   }
 
+  /* v2.0.3: the app calls this when it returns to a remembered store page
+     (RT/LT, 顶栏「商城」, B back). afterMainRender will then wait for the list
+     to load and restore the remembered game card and scrollTop. */
+  function armBrowseRestore() {
+    if (state.view !== 'browse') return false;
+    const key = genrePageKey();
+    if (!GP.pageMemory[key]) return false;
+    GP.pendingGenreFocus = String(state.browse.cat || '5');
+    return true;
+  }
+
   function afterMainRender(options) {
     if (!GP.ready || GP.inputMode !== 'gamepad' || GP.vkFlag || GP.helpOpen || state.modal) return;
     const scope = document.getElementById('main');
@@ -422,7 +433,7 @@
       const wanted = String(GP.pendingGenreFocus);
       const b = state.browse;
       const q = String(b.q || '');
-      const routeKey = String(b.cat || '5') + '|' + q;
+      const routeKey = String(b.cat || '5') + '|' + q + '|' + normalizeRanking(b.ranking);
       const expectedLoadKey = String(b.cat || '5') + '|' + q + '|' + normalizeRanking(b.ranking);
       const loaded = !b.loading && String(b.loadedKey || '') === expectedLoadKey && b.list.length > 0;
       if (String(b.cat || '5') !== wanted) return;
@@ -1717,6 +1728,8 @@
     afterModalRender: afterModalRender,
     afterHeroReplace: afterHeroReplace,
     shouldPauseHeroRotation: shouldPauseHeroRotation,
-    refreshSuspension: refreshSuspension
+    refreshSuspension: refreshSuspension,
+    rememberBrowsePage: rememberCurrentGenrePage,
+    armBrowseRestore: armBrowseRestore
   };
 })();

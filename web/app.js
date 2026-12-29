@@ -712,6 +712,15 @@
       renderModal();
     }
     const previousView = state.view;
+    /* v2.0.3: remember the selected game card + vertical scroll of the store
+       page before leaving it (or before a mouse genre/search/ranking change). */
+    if (state.view === 'browse' && window.GamepadUI && typeof GamepadUI.rememberBrowsePage === 'function') {
+      const sameBrowse = route.name === 'browse'
+        && String(state.browse.cat || '5') === String(route.cat || '5')
+        && String(state.browse.q || '') === String(route.q || '')
+        && normalizeRanking(state.browse.ranking) === normalizeRanking(route.rank);
+      if (!sameBrowse) GamepadUI.rememberBrowsePage();
+    }
     if (route.name === 'home') {
       if (!state.libraryLoaded) {
         pendingHomeWait = true;
@@ -751,6 +760,9 @@
       b.q = nextQ;
       b.ranking = nextRank;
       state.ranking = nextRank;
+      if (previousView !== 'browse' && previousView !== 'store' && window.GamepadUI && typeof GamepadUI.armBrowseRestore === 'function') {
+        GamepadUI.armBrowseRestore();
+      }
       if (changed || !b.list.length || b.error) {
         renderMain({ resetScroll: true });
         await loadBrowse(false, false);

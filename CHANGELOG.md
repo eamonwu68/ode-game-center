@@ -2,6 +2,14 @@
 
 所有重要变更记录在此文件。版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；`version.json` 的 `build` 是每次发布单调递增的整数。完整安装包与校验值见 [GitHub Releases](https://github.com/eamonwu68/ode-game-center/releases)。
 
+## [2.0.3] - 2026-12-29 (build 24)
+
+### Fixed
+
+- **商城页面记忆补全**：上一版只记住了类型/搜索/热度页（`state.lastBrowsePath`），返回后焦点落在类型卡、滚动位置回到顶部。现在离开商城页或切换类型/排序前会记录当前聚焦的游戏卡片与 `#main` 纵向滚动位置（`GP.pageMemory`，键包含类型、搜索词与热度排序）；从详情经 RT/LT 回到商城、点顶栏「商城」或按 B 返回时，等待列表加载完成后恢复同一游戏卡片焦点与滚动位置，找不到原卡片时才回退到类型卡。
+- 记忆的 `gamepad` 恢复通过 `GamepadUI.armBrowseRestore()` 与 `rememberBrowsePage()` 协调；页面返回时若目标页没有记忆则不改变原有初始焦点。
+- `tests/v203-features-e2e.mjs`：类型/热度页选中具体游戏卡片并滚动 651px → A 进入详情 → RT→LT 返回商城，验证同一卡片（154553）重新获得焦点且滚动位置保持；再验证 B 返回同样恢复。4/4 通过。
+
 ## [2.0.2] - 2026-12-29 (build 23)
 
 ### Changed
