@@ -690,6 +690,7 @@
   /* v2.0.2: the 商城 tab / LT-RT page switch restores the last browse page
      (genre, search, ranking) instead of always landing on 全部游戏. */
   function lastStorePath() {
+    if (state.lastStoreDetail && state.lastStoreDetail.path) return state.lastStoreDetail.path;
     const path = String(state.lastBrowsePath || '');
     return /^\/browse(?:\?|$)/.test(path) ? path : '/browse';
   }
@@ -721,6 +722,19 @@
         && normalizeRanking(state.browse.ranking) === normalizeRanking(route.rank);
       if (!sameBrowse) GamepadUI.rememberBrowsePage();
     }
+    /* v2.0.4: leaving an online store detail for another big page keeps the
+       detail route and its vertical scroll, so RT/LT back to 商城 returns to
+       that game page instead of only its card in the store list. */
+    if (previousView === 'detail' && state.detail && state.detail.mode === 'online' && state.detail.origin === 'store'
+        && (route.name === 'library' || route.name === 'downloads')) {
+      const mainNow = document.getElementById('main');
+      state.lastStoreDetail = {
+        id: String(state.detail.id),
+        path: '/game/' + encodeURIComponent(String(state.detail.id)),
+        scrollTop: mainNow ? mainNow.scrollTop : 0
+      };
+    }
+    if (route.name === 'browse') state.lastStoreDetail = null;
     if (route.name === 'home') {
       if (!state.libraryLoaded) {
         pendingHomeWait = true;
@@ -787,8 +801,17 @@
       return;
     }
     if (route.name === 'game') {
-      if (previousView === 'library') state.detailOrigin = 'library';
-      else if (previousView === 'store' || previousView === 'browse') state.detailOrigin = 'store';
+      const returnStoreDetail = !!(state.lastStoreDetail && String(state.lastStoreDetail.id) === String(route.id)
+        && (previousView === 'library' || previousView === 'downloads'));
+      if (returnStoreDetail) {
+        state.detailOrigin = 'store';
+        state.pendingDetailScroll = { id: String(route.id), scrollTop: Number(state.lastStoreDetail.scrollTop) || 0 };
+      } else {
+        state.pendingDetailScroll = null;
+        if (previousView === 'library') state.detailOrigin = 'library';
+        else if (previousView === 'store' || previousView === 'browse') state.detailOrigin = 'store';
+        if (state.lastStoreDetail && String(state.lastStoreDetail.id) !== String(route.id)) state.lastStoreDetail = null;
+      }
       state.view = 'detail';
       loadGameRoute(route.id, state.detailOrigin || 'store');
       return;
@@ -1007,12 +1030,19 @@
       state.detail.packages = valid;
       state.detail.omitted = all.length - valid.length;
       state.detail.error = '';
+      const pendingScroll = state.pendingDetailScroll && String(state.pendingDetailScroll.id) === String(id) ? state.pendingDetailScroll : null;
+      state.pendingDetailScroll = null;
       renderMain({ keepScroll: true, focusInitial: true });
+      if (pendingScroll) {
+        const main = document.getElementById('main');
+        if (main) main.scrollTop = Math.max(0, Math.min(main.scrollHeight, Number(pendingScroll.scrollTop) || 0));
+      }
       updateTopbarView();
     }).catch(function (err) {
       if (state.detail.token !== token) return;
       state.detail.loading = false;
       state.detail.error = humanError(err);
+      state.pendingDetailScroll = null;
       if (state.view === 'detail') renderMain({ keepScroll: true });
     });
   }
@@ -2366,6 +2396,11 @@
       if (nav === 'library') navigate('/library');
       else if (nav === 'downloads') navigate('/downloads');
       else if (state.view === 'browse' || state.view === 'store') navigate('/browse');
+      else if (state.view === 'detail' && state.detail && state.detail.mode === 'online' && state.detail.origin === 'store') {
+        state.lastStoreDetail = null;
+        const listPath = String(state.lastBrowsePath || '');
+        navigate(/^\/browse(?:\?|$)/.test(listPath) ? listPath : '/browse');
+      }
       else navigate(lastStorePath());
     } else if (action === 'nav-home') navigate(defaultHomePath());
     else if (action === 'toggle-global-search') toggleGlobalSearch();

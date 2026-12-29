@@ -249,6 +249,8 @@ const state = {
   libHeroIndex: 0,
   ranking: '',
   lastBrowsePath: '',
+  lastStoreDetail: null,
+  pendingDetailScroll: null,
   libraryLoaded: false,
   browse: { cat: '5', q: '', ranking: '', page: 1, list: [], total: 0, pageSize: 24, parentList: [], loading: false, loadingMore: false, error: '', token: 0, loadedKey: '' },
   detail: { mode: 'online', id: null, loading: true, error: '', game: null, detail: null, packages: [], allPackages: [], omitted: 0, expanded: false, mediaIndex: 0, localId: null, local: null, token: 0, origin: 'store' },

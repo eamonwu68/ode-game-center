@@ -48,7 +48,9 @@ $env:ODE_TEST_USERDATA = 'E:/GameTools/epic-ode-dev/userdata'
 
 `v202-features-e2e.mjs` 覆盖 v2.0.2：自动检查发现小版本（patch）时静默（无弹窗/无 toast），手动「检查更新」才显示；自动检查发现中版本时主动弹窗；从商城具体类型/排序页打开详情，按 RT→LT 或顶栏「商城」返回时恢复原页面（hash/cat/rank）；详情页 LB/RB 翻页媒体，视频项聚焦播放按钮但不自动播放、按 A 才调用 `play()`，图片项聚焦查看大图、按 A 打开灯箱。该用例使用注入式 Xbox 手柄、`file://` 本地更新源和假安装程序，结束时清理临时 `update-config.json`/feed。
 
-`v203-features-e2e.mjs` 覆盖 v2.0.3：在类型+热度排序页把列表滚到中下部并聚焦某个具体游戏卡片，按 A 打开详情后经 RT→LT 返回商城，验证同一游戏卡片重新聚焦且 `#main` 滚动位置保持一致；再用 B 从详情返回验证同样恢复。使用注入式 Xbox 手柄，不改动真实数据。
+`v203-features-e2e.mjs` 覆盖 v2.0.3 的列表记忆：在类型+热度排序页把列表滚到中下部并聚焦某个具体游戏卡片，按 A 打开详情后按 B 返回列表，验证同一游戏卡片重新聚焦且 `#main` 滚动位置保持一致（v2.0.4 起 RT/LT 从详情返回商城会回到详情页，改由 v204 覆盖）。使用注入式 Xbox 手柄，不改动真实数据。
+
+`v204-features-e2e.mjs` 覆盖 v2.0.4：商城类型/排序页选中卡片并滚动 → A 进入详情 → 把详情页滚动 520px → RT→库→LT 回商城，必须回到同一游戏详情页且滚动为 520px；再验证从库点顶栏「商城」也回到该详情页；在详情页点「商城」则回到列表并保留原卡片与列表滚动。使用注入式 Xbox 手柄，不改动真实数据。
 
 ## 运行示例
 
@@ -64,17 +66,19 @@ node tests/v114-launch-fullscreen-e2e.mjs
 node tests/v200-features-e2e.mjs
 node tests/v202-features-e2e.mjs
 node tests/v203-features-e2e.mjs
+node tests/v204-features-e2e.mjs
 ```
 
 各脚本如何断言、需要哪些 fixture 见脚本头注释；测试结果写入被 `.gitignore` 忽略的 `verification/`，不要提交真实环境输出。
 
-## v2.0.3 本地验证摘要
+## v2.0.4 本地验证摘要
 
-2026-12-29 在隔离开发环境与最终 v2.0.3 安装包（临时安装到含空格目录 `E:\GameTools\ODE GC v203 Test`、隔离 profile 副本）上运行：
+2026-12-29 在隔离开发环境与最终 v2.0.4 安装包（临时安装到含空格目录 `E:\GameTools\ODE GC v204 Test`、隔离 profile 副本）上运行：
 
 | 用例 | 结果 |
 | --- | --- |
-| `tests/v203-features-e2e.mjs` | 4/4（最终安装包；选中游戏卡片与纵向滚动位置经 RT→LT 与 B 返回均恢复） |
+| `tests/v204-features-e2e.mjs` | 6/6（最终安装包；RT→LT 与库→顶栏商城回到同一详情页并恢复详情滚动；详情页点商城回列表并保留卡片/列表滚动） |
+| `tests/v203-features-e2e.mjs` | 3/3（最终安装包；列表选中游戏卡片与纵向滚动位置在 B 返回时恢复） |
 | `tests/v202-features-e2e.mjs` | 11/11（最终安装包；小版本自动静默/手动提示、中版本自动主动提示、商城页 RT→LT/顶栏返回记忆、详情 LB/RB 媒体翻页、视频聚焦不自动播放且 A 播放、图片聚焦且 A 打开灯箱） |
 | `tests/v200-features-e2e.mjs` | 24/24（最终安装包；含默认 GitHub API 真实联网检查、本地 feed 只提示不下载、SHA-256 失败阻止、确认安装后退出、首启路径跨重启持久化） |
 | `tests/v111-features-e2e.mjs` | 33/33（最终安装包；已适配主栏顺序「预告与画面 → 关于这款游戏」以及详情页 LB/RB 媒体翻页） |

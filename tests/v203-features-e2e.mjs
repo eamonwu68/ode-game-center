@@ -2,10 +2,12 @@
 /**
  * v2.0.3 regression (Windows, isolated ODE runtime/profile):
  *  On a genre/ranking Store page, select a specific game card and scroll the
- *  main list down; press A to open its detail; use RT to visit another big page
- *  and LT to come back to 商城. The generic page context was already restored
- *  in v2.0.2 — this test requires the SAME card to be focused again and the
- *  same vertical scroll position to be restored.
+ *  main list down; press A to open its detail; press B to go back to the list.
+ *  The same game card must be focused again and the same vertical scroll
+ *  position restored.
+ *
+ *  (Since v2.0.4, leaving the detail with RT/LT and coming back to 商城 returns
+ *   to the detail page itself — that is covered by v204-features-e2e.mjs.)
  *
  * Defaults: ODE_RUNTIME_EXE=E:/GameTools/epic-ode-dev/runtime/ODE 多功能助手.exe,
  *           ODE_TEST_USERDATA=E:/GameTools/epic-ode-dev/userdata. Never target a real profile.
@@ -50,7 +52,7 @@ async function main() {
   await page.evaluate(() => window.__mockPad.connect());
   await page.waitForFunction(() => GamepadUI.getStatus().connected === true && GamepadUI.getStatus().inputMode === 'gamepad', null, { timeout: 6000 });
   await page.waitForTimeout(400);
-  const BTN = { A: 0, B: 1, LB: 4, RB: 5, LT: 6, RT: 7 };
+  const BTN = { A: 0, B: 1 };
   const press = async (idx, holdMs, restMs) => {
     await page.evaluate((i) => window.__mockPad.setButton(i, false, 1), idx);
     await page.waitForTimeout(holdMs === undefined ? 90 : holdMs);
@@ -58,7 +60,6 @@ async function main() {
     await page.waitForTimeout(restMs === undefined ? 300 : restMs);
   };
 
-  /* ---------- genre + ranking page, pick a lower card, scroll down ---------- */
   await page.evaluate(() => __epicOde.navigate('/browse?cat=438&rank=views_week'));
   await page.waitForFunction(() => { const b = __epicOde.state.browse; return __epicOde.state.view === 'browse' && b.cat === '438' && b.ranking === 'views_week' && !b.loading && document.querySelectorAll('.browse-page [data-game-card]').length >= 8; }, null, { timeout: 25000 });
   await page.waitForTimeout(350);
@@ -70,27 +71,14 @@ async function main() {
     const mr = main.getBoundingClientRect();
     main.scrollTop = Math.max(0, main.scrollTop + (rect.top - mr.top) - (main.clientHeight - rect.height) / 2);
     card.focus({ preventScroll: true });
-    return {
-      cardId: card.getAttribute('data-game-id'),
-      cardKey: card.getAttribute('data-gp-key') || '',
-      scrollTop: main.scrollTop,
-      cardCount: cards.length,
-      hash: location.hash,
-      cat: __epicOde.state.browse.cat,
-      ranking: __epicOde.state.browse.ranking,
-      title: (document.querySelector('.detail-titles h1') || {}).innerText || '',
-      focused: document.activeElement === card
-    };
+    return { cardId: card.getAttribute('data-game-id'), scrollTop: main.scrollTop, hash: location.hash, cat: __epicOde.state.browse.cat, ranking: __epicOde.state.browse.ranking, focused: document.activeElement === card };
   });
   check('selected a specific game card lower in the genre/ranking list and scrolled the store list down', target.focused === true && !!target.cardId && target.scrollTop > 80 && target.cat === '438' && target.ranking === 'views_week', target);
 
-  /* ---------- A opens its detail, RT → Library, LT → remembered Store page ---------- */
   await press(BTN.A, 120, 500);
   await page.waitForFunction((id) => { const d = __epicOde.state.detail; return __epicOde.state.view === 'detail' && d.mode === 'online' && String(d.id) === String(id) && !d.loading && !!document.querySelector('.detail-page'); }, target.cardId, { timeout: 20000 });
   await page.waitForTimeout(300);
-  await press(BTN.RT, 120, 450);
-  await page.waitForFunction(() => __epicOde.state.view === 'library', null, { timeout: 12000 });
-  await press(BTN.LT, 120, 500);
+  await press(BTN.B, 120, 500);
   let restored = null;
   try {
     await page.waitForFunction((expected) => {
@@ -99,55 +87,15 @@ async function main() {
       const active = document.activeElement;
       const card = active && active.closest ? active.closest('[data-game-card]') : null;
       return !!card && card.getAttribute('data-game-id') === expected.cardId && Math.abs(main.scrollTop - expected.scrollTop) <= 4;
-    }, target, { timeout: 20000 });
+    }, target, { timeout: 15000 });
   } catch (e) { /* report below */ }
   restored = await page.evaluate(() => {
     const main = document.getElementById('main');
     const active = document.activeElement;
     const card = active && active.closest ? active.closest('[data-game-card]') : null;
-    return {
-      view: __epicOde.state.view,
-      hash: location.hash,
-      cat: __epicOde.state.browse.cat,
-      ranking: __epicOde.state.browse.ranking,
-      scrollTop: main.scrollTop,
-      focusCardId: card ? card.getAttribute('data-game-id') : '',
-      focusIsCard: !!card,
-      activeClass: (active && active.className) || ''
-    };
+    return { view: __epicOde.state.view, hash: location.hash, cat: __epicOde.state.browse.cat, ranking: __epicOde.state.browse.ranking, scrollTop: main.scrollTop, focusCardId: card ? card.getAttribute('data-game-id') : '', focusIsCard: !!card };
   });
-  check('after opening the detail, RT→LT back to 商城 restores the exact game card focus and vertical scroll position', restored.view === 'browse' && restored.hash === target.hash && restored.cat === target.cat && restored.ranking === target.ranking && restored.focusCardId === target.cardId && restored.focusIsCard === true && Math.abs(restored.scrollTop - target.scrollTop) <= 4, { target, restored });
-
-  /* ---------- optional: B back from the detail also restores card + scroll ---------- */
-  // Re-select the saved card in case the focus moved during the wait, then open detail with A and go back with B.
-  await page.evaluate((id) => {
-    const main = document.getElementById('main');
-    const card = document.querySelector('.browse-page [data-game-card][data-game-id="' + id + '"]');
-    if (card) { main.scrollTop = Number.isFinite(main.scrollTop) ? main.scrollTop : 0; card.focus({ preventScroll: true }); }
-  }, target.cardId);
-  const beforeBack = await page.evaluate(() => ({ scrollTop: document.getElementById('main').scrollTop, cardId: __epicOde.state.browse.list[0] && String(__epicOde.state.browse.list[0].id) }));
-  await press(BTN.A, 120, 500);
-  await page.waitForFunction((id) => { const d = __epicOde.state.detail; return __epicOde.state.view === 'detail' && String(d.id) === String(id) && !d.loading; }, target.cardId, { timeout: 20000 });
-  await page.waitForTimeout(250);
-  await press(BTN.B, 120, 500);
-  let backOk = false;
-  try {
-    await page.waitForFunction((expected) => {
-      if (__epicOde.state.view !== 'browse' || __epicOde.state.browse.loading || location.hash !== expected.hash) return false;
-      const main = document.getElementById('main');
-      const active = document.activeElement;
-      const card = active && active.closest ? active.closest('[data-game-card]') : null;
-      return !!card && card.getAttribute('data-game-id') === expected.cardId && Math.abs(main.scrollTop - expected.scrollTop) <= 4;
-    }, { hash: target.hash, cardId: target.cardId, scrollTop: beforeBack.scrollTop }, { timeout: 15000 });
-    backOk = true;
-  } catch (e) { /* report below */ }
-  const afterBack = await page.evaluate(() => {
-    const main = document.getElementById('main');
-    const active = document.activeElement;
-    const card = active && active.closest ? active.closest('[data-game-card]') : null;
-    return { view: __epicOde.state.view, hash: location.hash, scrollTop: main.scrollTop, focusCardId: card ? card.getAttribute('data-game-id') : '', focusIsCard: !!card };
-  });
-  check('B (back) from the detail also restores the same card and vertical scroll on the store page', backOk && afterBack.view === 'browse' && afterBack.hash === target.hash && afterBack.focusCardId === target.cardId && afterBack.focusIsCard === true && Math.abs(afterBack.scrollTop - beforeBack.scrollTop) <= 4, { target, beforeBack, afterBack, backOk });
+  check('B (back) from the detail returns to the store list and restores the same card focus and vertical scroll position', restored.view === 'browse' && restored.hash === target.hash && restored.cat === target.cat && restored.ranking === target.ranking && restored.focusCardId === target.cardId && restored.focusIsCard === true && Math.abs(restored.scrollTop - target.scrollTop) <= 4, { target, restored });
 
   check('no page/console errors during the v2.0.3 feature checks', errors.length === 0, errors.slice(0, 5));
   fs.mkdirSync(path.join(ROOT, 'verification'), { recursive: true });

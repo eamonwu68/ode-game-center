@@ -5,9 +5,10 @@
  *     stays silent (no modal/toast) until the user clicks 检查更新; a MINOR
  *     release found by the auto check is shown proactively. Manual checks always
  *     show the update modal.
- *  2. Store page memory: open a game detail from `/browse?cat=...&rank=...`, then
- *     use RT/LT to visit other big pages and come back to 商城 — the original
- *     genre/ranking page (hash + cat + ranking) is restored, not 全部游戏.
+ *  2. Store page memory: on `/browse?cat=...&rank=...` use RT/LT to visit other
+ *     big pages and come back to 商城 — the original genre/ranking page
+ *     (hash + cat + ranking) is restored, not 全部游戏. Clicking 商城 from a
+ *     game detail returns to that remembered list page.
  *  3. Detail media gamepad: LB/RB page the media box; a video item is focused on
  *     the play button but does NOT autoplay until A; an image item is focused on
  *     the lightbox control and A opens the big image.
@@ -148,16 +149,13 @@ async function main() {
   await page.waitForFunction(() => { const b = __epicOde.state.browse; return __epicOde.state.view === 'browse' && b.cat === '438' && b.ranking === 'views_week' && !b.loading && b.list.length > 0 && !!document.querySelector('.browse-page .game-card'); }, null, { timeout: 25000 });
   await page.waitForTimeout(350);
   const storeOrigin = await page.evaluate(() => ({ view: __epicOde.state.view, cat: __epicOde.state.browse.cat, q: __epicOde.state.browse.q, ranking: __epicOde.state.browse.ranking, hash: location.hash, title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim(), gameId: String(__epicOde.state.browse.list[0].id) }));
-  await page.evaluate((id) => __epicOde.openGameById(id), storeOrigin.gameId);
-  await page.waitForFunction((id) => { const d = __epicOde.state.detail; return __epicOde.state.view === 'detail' && d.mode === 'online' && String(d.id) === String(id) && !d.loading && !!document.querySelector('.detail-page'); }, storeOrigin.gameId, { timeout: 20000 });
-  await page.waitForTimeout(400);
   await press(BTN.RT, 120, 400);
   await page.waitForFunction(() => __epicOde.state.view === 'library', null, { timeout: 12000 });
   await press(BTN.LT, 120, 500);
   await page.waitForFunction((h) => __epicOde.state.view === 'browse' && location.hash === h && !__epicOde.state.browse.loading && !!document.querySelector('.browse-page .game-card'), storeOrigin.hash, { timeout: 25000 });
   await page.waitForTimeout(350);
   const restoredStore = await page.evaluate(() => ({ view: __epicOde.state.view, cat: __epicOde.state.browse.cat, q: __epicOde.state.browse.q, ranking: __epicOde.state.browse.ranking, hash: location.hash, title: (document.querySelector('.browse-title-row h1') || {}).innerText.trim() }));
-  check('open a game from a genre/ranking store page, switch big pages with RT then LT, and return to the original 商城 page (not 全部游戏)', storeOrigin.cat !== '5' && restoredStore.view === 'browse' && restoredStore.cat === storeOrigin.cat && restoredStore.q === storeOrigin.q && restoredStore.ranking === storeOrigin.ranking && restoredStore.hash === storeOrigin.hash, { storeOrigin, restoredStore });
+  check('from a genre/ranking store page, switch big pages with RT then LT and return to the original 商城 page (not 全部游戏)', storeOrigin.cat !== '5' && restoredStore.view === 'browse' && restoredStore.cat === storeOrigin.cat && restoredStore.q === storeOrigin.q && restoredStore.ranking === storeOrigin.ranking && restoredStore.hash === storeOrigin.hash, { storeOrigin, restoredStore });
 
   // The topbar 商城 tab from a detail page uses the same remembered store page.
   await page.evaluate((id) => __epicOde.openGameById(id), storeOrigin.gameId);
