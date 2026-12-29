@@ -72,6 +72,7 @@ gh release create "v$ver" `
 - Release 资产中的 `SHA256SUMS.txt` 与 `latest.json` 应与本地 `release/` 中一致。
 - 发布后在 GitHub 页面核对：源码/tag 正确、Release 为 Latest、3 个资产齐全、`README.md` 的「最新版本」链接指向 Releases。
 - 可在本地克隆一份验证：`git clone <url> <tmp>`，`npm install`，`npm run check`。
+- **手动部署到已有 ODE（如 `E:\ODE`）时**：`deploy.ps1 -AsarPath ...` 只能传 `build.mjs` 生成的 drop-in `app.asar`（`productName: ODE 多功能助手`，沿用 `%APPDATA%\ODE 多功能助手`）。不要传安装包 runtime 里的 `app.asar`（`productName: ODE Game Center`，会让应用改用 `%APPDATA%\ODE Game Center`，原游戏库看起来为空）。`deploy.ps1` 会读取 asar 的 productName 并拒绝身份不匹配的部署。
 
 ### 标签补丁（仅发布后需要时）
 

@@ -39,8 +39,9 @@
 - **首次启动路径选择**：全新用户首次打开会弹出「选择游戏存放位置」，自动检测可用磁盘（优先空闲空间最大的非系统盘；只有 C 盘时使用 `C:\Users\Public\Games`），可确认或修改后再保存，不再默认写死可能不存在的 `E:\Games`。已有可用路径的老用户不会被打断，之后可在「设置 → 位置」中修改或点「使用推荐」。
 - **在应用内登录网盘账号**：首次引导与「设置 → 网盘账号」可直接选择移动云盘、天翼云盘、夸克、百度、123、迅雷、光鸭、PikPak、联通、UC 网盘；点击后由 ODE 直接打开对应登录窗口，登录成功会自动保存并刷新账号列表，不再需要退回原版界面。安装游戏使用移动云盘或天翼云盘。**本项目的界面层不读取或保存账号密码、Cookie；凭据由 ODE 自己写入用户目录。**
 - **在线更新检查**：启动后自动检查，也可在「设置 → 检查更新」手动检查；默认通过 GitHub Releases API（`api.github.com/repos/eamonwu68/ode-game-center/releases/latest`）读取最新版本并下载资产，兼容旧静态 `latest.json` 源并保留其作为备用。发现新版本会先展示更新说明，只有点击「下载并安装」才会下载、校验 SHA-256 后静默升级并重启，不会自动下载或安装；账号、游戏库与存档保留。可用程序目录的 `runtime\update-config.json` 改用自定义更新源。
-- 安装版用户数据位置：`%APPDATA%\ODE 多功能助手`。本地库、下载记录由 ODE 保存；额外文件包括 `epic-ode-playtime.json`（游玩时间）、`epic-ode-reviews.json`（评分评价）、`epic-ode-game-prefs.json`（启动参数/快捷方式路径）、`epic-ode-ui.json` 等。设置页的「本地数据备份」可以导出/导入这些数据（不包含账号、游戏存档和游戏文件）。
-- Windows「设置 → 应用」卸载（或开始菜单卸载）会删除程序目录与快捷方式，但**保留** `%APPDATA%\ODE 多功能助手` 中的账号、游戏库、游玩时间与偏好；需要彻底清除时手动删除该目录。
+- 安装版用户数据位置：`%APPDATA%\ODE Game Center`。本地库、下载记录由 ODE 保存；额外文件包括 `epic-ode-playtime.json`（游玩时间）、`epic-ode-reviews.json`（评分评价）、`epic-ode-game-prefs.json`（启动参数/快捷方式路径）、`epic-ode-ui.json` 等。设置页的「本地数据备份」可以导出/导入这些数据（不包含账号、游戏存档和游戏文件）。
+- Windows「设置 → 应用」卸载（或开始菜单卸载）会删除程序目录与快捷方式，但**保留** `%APPDATA%\ODE Game Center` 中的账号、游戏库、游玩时间与偏好；需要彻底清除时手动删除该目录。
+- **手动部署进已有 ODE（如 `E:\ODE`）时注意身份**：必须使用 `build.mjs` 生成的保留 `productName: ODE 多功能助手` 的 asar，它沿用原 ODE 的数据目录 `%APPDATA%\ODE 多功能助手`。**不要**把安装包 runtime 里 `productName: ODE Game Center` 的 asar 复制进已有 ODE——那会让应用改用新目录 `%APPDATA%\ODE Game Center`，原游戏库看起来“全没了”（其实仍在原目录，并未删除）。`deploy.ps1` 现在会检查 asar 的 productName 并拒绝这种部署。
 
 ---
 
@@ -140,6 +141,8 @@ node release.mjs --bump patch --notes "本次更新内容"
 powershell -ExecutionPolicy Bypass -File deploy.ps1 -CloseRunning -Restart -AsarPath dist\app.asar
 # 恢复：powershell -ExecutionPolicy Bypass -File deploy.ps1 -Restore -CloseRunning -Restart
 ```
+
+`-AsarPath` **只能**使用 `build.mjs` 生成的 drop-in `app.asar`（`productName: ODE 多功能助手`），不要使用安装包 runtime 里的 `app.asar`（`productName: ODE Game Center`）——否则数据目录会从 `%APPDATA%\ODE 多功能助手` 变成 `%APPDATA%\ODE Game Center`，原游戏库会看起来为空。`deploy.ps1` 会读取 asar 的 productName 并拒绝这种部署。
 
 普通用户建议直接使用 GitHub Release 的安装包；脚本默认值可按需修改，未使用参数请先阅读 `deploy.ps1`。
 

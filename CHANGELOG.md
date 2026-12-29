@@ -8,6 +8,7 @@
 
 - **更新检查的网络连通性**：默认更新源从 `github.com/.../releases/latest/download/latest.json` 改为 GitHub Releases API（`https://api.github.com/repos/eamonwu68/ode-game-center/releases/latest`）。`web/update.js` 现在同时解析 GitHub API release 对象（`tag_name`、`assets`、`digest`、`body`）和原静态 `latest.json`；安装包下载使用 API asset 地址（`Accept: application/octet-stream`），该地址经 `release-assets.githubusercontent.com` 提供，在无法直连 `github.com` 的网络下也能工作。默认 API 源失败时会自动尝试原 `latest.json` 静态地址作为备用。
 - **首启路径偏好持久化更可靠**：`savePrefs` 除了 localStorage 还同步写入用户目录 `epic-ode-ui.json` 的 `prefs` 字段（带 `savedAt` 时间戳），加载时取较新的副本。这样即使进程异常退出或 localStorage 尚未落盘，用户确认的自定义路径也不会丢失、首启路径弹窗不会重复出现。
+- **部署与数据目录说明修正**：安装版（`productName: ODE Game Center`）使用 `%APPDATA%\ODE Game Center`；`deploy.ps1` 手动部署进已有 ODE（如 `E:\ODE`）时使用 `build.mjs` 生成的 `productName: ODE 多功能助手` asar，数据仍在 `%APPDATA%\ODE 多功能助手`。`deploy.ps1` 新增 asar productName 校验，拒绝把安装包 runtime 的 asar 部署进已有 ODE，避免因切换用户目录让原游戏库“看起来为空”。
 - 版本 `2.0.0` 的内容全部包含在本版中（首启路径、应用内网盘登录、先确认再安装的更新流程、详情页媒体框、`--fullscreen` 支持）。
 
 ## [2.0.0] - 2026-12-29 (build 21)
@@ -25,7 +26,7 @@
 - 更新检查不再静默安装；设置页的版本提示与更新弹窗统一展示下载进度和错误。`version.json` 写入默认 GitHub 更新源。
 - 网盘账号列表不拉取 ODE 保存的远端头像（其签名链接容易过期并产生 403），改用本地图标；账号密码/Cookie 仍完全由 ODE 管理，本界面不读取。
 - `v110`/`v111` 回归已适配新媒体框（缩略图选择器、主栏顺序变为「预告与画面 → 关于这款游戏」）；`v110` 全屏图片加载检查改为验证媒体框内所有截图的缩略图。
-- 包含原 1.14.0 未发布内容：`--fullscreen` 启动参数、单实例全屏激活与主进程补丁；安装/卸载说明中的用户数据目录修正为真实的 `%APPDATA%\ODE 多功能助手`。
+- 包含原 1.14.0 未发布内容：`--fullscreen` 启动参数、单实例全屏激活与主进程补丁。
 
 ### Fixed
 

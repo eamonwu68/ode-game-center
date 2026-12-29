@@ -9,6 +9,36 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Get-AsarProductName([string]$ArchivePath) {
+  $fs = [System.IO.File]::Open($ArchivePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+  $br = New-Object System.IO.BinaryReader($fs)
+  try {
+    $prefix = $br.ReadBytes(8)
+    if ($prefix.Length -lt 8 -or [BitConverter]::ToUInt32($prefix, 0) -ne 4) { throw 'Unsupported ASAR header' }
+    $headerSize = [BitConverter]::ToUInt32($prefix, 4)
+    $header = $br.ReadBytes([int]$headerSize)
+    if ($header.Length -lt $headerSize) { throw 'Truncated ASAR header' }
+    $jsonLength = [BitConverter]::ToInt32($header, 4)
+    $json = [System.Text.Encoding]::UTF8.GetString($header, 8, $jsonLength)
+    $root = $json | ConvertFrom-Json
+    $prop = $root.files.PSObject.Properties['package.json']
+    if (-not $prop) { throw 'ASAR has no package.json' }
+    $entry = $prop.Value
+    if ($entry.unpacked) { throw 'package.json is unpacked; cannot inspect its productName' }
+    $base = 8 + [int64]$headerSize
+    $fs.Position = $base + [int64]$entry.offset
+    $data = $br.ReadBytes([int]$entry.size)
+    if ($data.Length -lt $entry.size) { throw 'Truncated package.json' }
+    $pkg = [System.Text.Encoding]::UTF8.GetString($data) | ConvertFrom-Json
+    if ($pkg.productName) { return [string]$pkg.productName }
+    return [string]$pkg.name
+  } finally {
+    if ($br) { $br.Close() }
+    if ($fs) { $fs.Close() }
+  }
+}
+
 $exeItem = Get-ChildItem -LiteralPath $OdeDir -Filter '*.exe' | Where-Object { $_.Name -notmatch '^(Uninstall|updater|elevate)' } | Select-Object -First 1
 if (-not $exeItem) { throw "ODE executable not found in $OdeDir" }
 $exe = $exeItem.FullName
@@ -64,6 +94,12 @@ if ($Restore) {
 }
 
 if (-not (Test-Path -LiteralPath $AsarPath)) { throw "Built app.asar not found: $AsarPath" }
+if (-not (Test-Path -LiteralPath $target)) { throw "Existing app.asar not found: $target" }
+$identity = Get-AsarProductName $AsarPath
+$targetIdentity = Get-AsarProductName $target
+if ($identity -ne $targetIdentity) {
+  throw ("Refusing to deploy ASAR with productName {0} over the existing ODE at {1} (productName {2}). Electron picks its userData folder from that name, so using an installer-runtime ASAR (ODE Game Center) against an original ODE would switch data folders and the original library would appear empty. Build a drop-in ASAR with build.mjs, which keeps the original ODE productName, and pass that as -AsarPath." -f $identity, $OdeDir, $targetIdentity)
+}
 $iconSource = Join-Path $PSScriptRoot 'assets\ode-game-center.ico'
 $iconTarget = Join-Path $OdeDir 'ode-game-center.ico'
 if (Test-Path -LiteralPath $iconSource) {

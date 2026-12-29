@@ -14,7 +14,7 @@ npm run check
 `tests/*.mjs` 是基于 Windows 桌面、真实 ODE 运行时副本、隔离用户目录、联网商店接口和注入式 Xbox 手柄的端到端回归。它们需要：
 
 - Windows 10/11 x64 与一个**从 ODE 官方运行时复制出来的隔离目录**（不能直接用日常使用的安装目录）；
-- 一个**隔离的 userData 副本**（不能指向真实 `%APPDATA%\ODE 多功能助手`）；
+- 一个**隔离的 userData 副本**（不能指向真实 `%APPDATA%\ODE 多功能助手` 或 `%APPDATA%\ODE Game Center`；前者是手动部署进已有 ODE 的目录，后者是安装版目录）；
 - `npm install` 获取 `playwright-core`；
 - 部分用例需要到 ODE 商店/图片/视频接口的联网访问；
 - 部分用例需要按脚本头注释预置的假游戏 fixture（`DummyGame.exe` 是 `cmd.exe` 副本、临时假文件夹/快捷方式、种子 JSON 记录）；
