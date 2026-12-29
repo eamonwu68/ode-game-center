@@ -52,6 +52,8 @@ $env:ODE_TEST_USERDATA = 'E:/GameTools/epic-ode-dev/userdata'
 
 `v204-features-e2e.mjs` 覆盖 v2.0.4：商城类型/排序页选中卡片并滚动 → A 进入详情 → 把详情页滚动 520px → RT→库→LT 回商城，必须回到同一游戏详情页且滚动为 520px；再验证从库点顶栏「商城」也回到该详情页；在详情页点「商城」则回到列表并保留原卡片与列表滚动。使用注入式 Xbox 手柄，不改动真实数据。
 
+`v210-features-e2e.mjs` 覆盖 v2.1.0：在 2560×1440 全屏下验证在线详情媒体框的舞台严格保持 16:9、占满媒体框内宽且右侧无大块空白，媒体框边框/缩略图/切换箭头随宽屏规则放大，16:9 截图铺满舞台；验证全屏窗口在持有焦点时置顶、启动本地游戏进程后主动取消置顶且仍保持全屏、失焦时取消置顶、回焦后恢复置顶。该用例把隔离 profile 的数据库与少量本地 JSON 复制到一次性目录 `E:/GameTools/v210-userdata`，在其中注入一条指向临时 `E:/GameTools/v210-fixture/V210Probe.exe`（`cmd.exe` 副本）的 `localStore` 记录；不会触碰真实 profile 或真实游戏，结束时结束假游戏进程并删除临时目录。
+
 ## 运行示例
 
 ```powershell
@@ -67,9 +69,27 @@ node tests/v200-features-e2e.mjs
 node tests/v202-features-e2e.mjs
 node tests/v203-features-e2e.mjs
 node tests/v204-features-e2e.mjs
+node tests/v210-features-e2e.mjs
 ```
 
 各脚本如何断言、需要哪些 fixture 见脚本头注释；测试结果写入被 `.gitignore` 忽略的 `verification/`，不要提交真实环境输出。
+
+## v2.1.0 本地验证摘要
+
+2026-12-29 在隔离开发环境与最终 v2.1.0 安装包（临时安装到含空格目录 `E:\GameTools\ODE GC v210 Test`、隔离 profile 副本）上运行：
+
+| 用例 | 结果 |
+| --- | --- |
+| `tests/v210-features-e2e.mjs` | 10/10（最终安装包；全屏媒体舞台 2001×1125.56 严格 16:9 占满主栏、16:9 截图无右侧留白、缩略图 136→220 宽、箭头 38→50 宽；全屏启动假游戏后 ODE 置顶取消、游戏进程启动、失焦释放、回焦恢复） |
+| `tests/v204-features-e2e.mjs` | 6/6（最终安装包） |
+| `tests/v203-features-e2e.mjs` | 3/3（最终安装包） |
+| `tests/v202-features-e2e.mjs` | 11/11（最终安装包） |
+| `tests/v200-features-e2e.mjs` | 24/24（最终安装包；含默认 GitHub API 真实联网检查） |
+| `tests/v111-features-e2e.mjs` | 33/33（最终安装包） |
+| `tests/v110-features-e2e.mjs` | 23/23（最终安装包） |
+| `tests/v114-launch-fullscreen-e2e.mjs` | 7/7（最终安装包） |
+
+未在真实游戏库上执行修复、清理、导入或卸载；未登录或修改真实网盘账号；更新测试使用假安装程序与 `file://` 本地更新源，不会运行系统安装器。v2.1.0 未改动鼠标/触屏与本地数据维护功能，历史基线（v19-lightbox-store 12/12、v19 29/29）保留作参考。
 
 ## v2.0.4 本地验证摘要
 

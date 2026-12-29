@@ -1384,7 +1384,7 @@ body.gamepad-mode .btn.gp-focused, body.gamepad-mode .icon-btn.gp-focused { posi
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.24);
 }
 .detail-media-stage {
-  position: relative; width: 100%; aspect-ratio: 16 / 9; max-height: 520px;
+  position: relative; width: 100%; aspect-ratio: 16 / 9;
   border-radius: 10px; overflow: hidden; background: #05070c;
 }
 .detail-media-stage .media-video,
@@ -1584,6 +1584,14 @@ body.gamepad-mode .btn.gp-focused, body.gamepad-mode .icon-btn.gp-focused { posi
   .detail-links { margin-top: 15px; gap: 10px; }
   .detail-link-btn { height: 37px; padding: 0 14px; font-size: 13.5px; gap: 7px; }
   .detail-link-btn .ico { width: 16px; height: 16px; }
+  .detail-media-frame { padding: 12px; border-radius: 16px; }
+  .detail-media-stage { border-radius: 12px; }
+  .detail-media-count { font-size: 13px; }
+  .detail-media-thumbs { gap: 10px; padding: 12px 2px 2px; }
+  .detail-media-thumb { flex-basis: 176px; height: 100px; border-radius: 10px; }
+  .detail-media-nav { width: 44px; height: 44px; }
+  .detail-media-nav .ico { width: 24px; height: 24px; }
+  .detail-media-zoom { height: 34px; padding: 0 13px; font-size: 13px; }
   .media-video { max-height: 620px; }
   .downloads-page { padding-top: 112px; padding-left: 64px; padding-right: 64px; }
   .downloads-page .view-head h1 { font-size: 38px; }
@@ -1698,6 +1706,14 @@ body.gamepad-mode .btn.gp-focused, body.gamepad-mode .icon-btn.gp-focused { posi
   .detail-body .content-section p { font-size: 17px; line-height: 1.8; }
   .detail-link-btn { height: 42px; padding: 0 16px; font-size: 15px; gap: 8px; }
   .detail-link-btn .ico { width: 18px; height: 18px; }
+  .detail-media-frame { padding: 14px; border-radius: 20px; }
+  .detail-media-stage { border-radius: 14px; }
+  .detail-media-count { font-size: 14px; }
+  .detail-media-thumbs { gap: 12px; padding: 14px 2px 2px; }
+  .detail-media-thumb { flex-basis: 220px; height: 124px; border-radius: 12px; }
+  .detail-media-nav { width: 50px; height: 50px; }
+  .detail-media-nav .ico { width: 26px; height: 26px; }
+  .detail-media-zoom { height: 38px; padding: 0 14px; font-size: 14px; }
   .media-video { max-height: 720px; }
   .media-gallery { gap: 15px; }
   .downloads-page { padding-top: 124px; padding-left: 80px; padding-right: 80px; }
@@ -1792,6 +1808,14 @@ body.gamepad-mode .btn.gp-focused, body.gamepad-mode .icon-btn.gp-focused { posi
   .detail-titles h1 { font-size: clamp(68px, 3vw, 112px); }
   .detail-body .content-section h2 { font-size: 37px; }
   .detail-body .content-section p { font-size: 22px; }
+  .detail-media-frame { padding: 18px; border-radius: 24px; }
+  .detail-media-stage { border-radius: 16px; }
+  .detail-media-count { font-size: 18px; }
+  .detail-media-thumbs { gap: 14px; padding: 16px 2px 2px; }
+  .detail-media-thumb { flex-basis: 280px; height: 158px; border-radius: 14px; }
+  .detail-media-nav { width: 60px; height: 60px; }
+  .detail-media-nav .ico { width: 30px; height: 30px; }
+  .detail-media-zoom { height: 46px; padding: 0 16px; font-size: 17px; }
   .downloads-page { padding-top: 156px; padding-left: 110px; padding-right: 110px; }
   .downloads-page .view-head h1 { font-size: 55px; }
   .gp-hintbar { left: 34px; bottom: 24px; transform: scale(1.45); transform-origin: bottom left; }

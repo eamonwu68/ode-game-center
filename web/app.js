@@ -533,6 +533,28 @@
     updateTopbarView();
   }
 
+  /* v2.1.0: borderless fullscreen covers the taskbar with a topmost window, but
+     it must never stay on top of a game launcher/game it launched. Drop the
+     topmost flag while ODE is unfocused (the launched app has focus), and
+     restore it when the user brings ODE back. */
+  function releaseFullscreenTopMost(win) {
+    const w = win || getAppWindow();
+    if (!w || !state.windowFullScreen) return;
+    try { if (w.isAlwaysOnTop()) w.setAlwaysOnTop(false); } catch (e) { /* best effort */ }
+  }
+
+  function restoreFullscreenTopMost(win) {
+    const w = win || getAppWindow();
+    if (!w || !state.windowFullScreen) return;
+    try { if (!w.isAlwaysOnTop()) w.setAlwaysOnTop(true, 'screen-saver'); } catch (e) { /* best effort */ }
+  }
+
+  function prepareWindowForGameLaunch() {
+    const w = getAppWindow();
+    if (!w || !state.windowFullScreen) return;
+    try { if (w.isAlwaysOnTop()) w.setAlwaysOnTop(false); } catch (e) { /* best effort */ }
+  }
+
   function bindWindowStateEvents() {
     const win = getAppWindow();
     if (!win || windowStateBound) { if (win) syncWindowStateFrom(win); return; }
@@ -540,6 +562,8 @@
     ['maximize', 'unmaximize', 'restore', 'minimize', 'show'].forEach(function (name) {
       try { win.on(name, function () { syncWindowStateFrom(win); }); } catch (e) { /* optional event */ }
     });
+    try { win.on('blur', function () { releaseFullscreenTopMost(win); }); } catch (e) { /* optional event */ }
+    try { win.on('focus', function () { restoreFullscreenTopMost(win); }); } catch (e) { /* optional event */ }
     syncWindowStateFrom(win);
   }
 
@@ -1600,6 +1624,7 @@
       showToast('这个游戏需要 ODE 的专用运行环境，请打开 ODE 原版界面启动。', 'warning', 5200);
       return;
     }
+    prepareWindowForGameLaunch();
     if (window.PlaytimeTracker) {
       try { PlaytimeTracker.beginLaunch(item); } catch (e) { /* tracking is best-effort */ }
     }
