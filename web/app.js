@@ -473,22 +473,21 @@
   }
 
   function selectDetailMedia(index) {
-    if (!state.detail || state.detail.mode !== 'online') return;
+    if (!state.detail || state.detail.mode !== 'online') return false;
     const items = detailMediaList();
-    if (!items.length) return;
+    if (!items.length) return false;
     state.detail.mediaIndex = normalizeDetailMediaIndex(index, items.length);
     renderMain({ keepScroll: true });
     setTimeout(scrollDetailThumbIntoView, 0);
-    const item = items[state.detail.mediaIndex];
-    if (item && item.kind === 'video') setTimeout(function () { activateDetailVideo(item.videoIndex); }, 30);
+    return true;
   }
 
   function stepDetailMedia(delta) {
     const items = detailMediaList();
-    if (items.length < 2) return;
+    if (items.length < 2) return false;
     const current = normalizeDetailMediaIndex(state.detail.mediaIndex, items.length);
     const dir = Number(delta) < 0 ? -1 : 1;
-    selectDetailMedia((current + dir + items.length) % items.length);
+    return selectDetailMedia((current + dir + items.length) % items.length);
   }
 
   function selectLibraryHero(index) {
@@ -688,6 +687,13 @@
     window.location.hash = clean;
   }
 
+  /* v2.0.2: the 商城 tab / LT-RT page switch restores the last browse page
+     (genre, search, ranking) instead of always landing on 全部游戏. */
+  function lastStorePath() {
+    const path = String(state.lastBrowsePath || '');
+    return /^\/browse(?:\?|$)/.test(path) ? path : '/browse';
+  }
+
   function goBack() {
     if (state.navCount > 0) {
       state.navCount -= 1;
@@ -739,6 +745,7 @@
       const nextCat = String(route.cat || '5');
       const nextQ = route.q || '';
       const nextRank = normalizeRanking(route.rank);
+      state.lastBrowsePath = browseHash(nextCat, nextQ, nextRank);
       const changed = String(b.cat) !== nextCat || String(b.q) !== nextQ || normalizeRanking(b.ranking) !== nextRank;
       b.cat = nextCat;
       b.q = nextQ;
@@ -2254,7 +2261,10 @@
       if (s.manual) showToast('已是最新版本 v' + s.current.version, 'success', 2600);
     } else if (s.status === 'available') {
       if (!s.available) return;
+      const kind = s.available.kind || 'patch';
+      const proactive = s.manual || kind !== 'patch';
       const canOpen = !state.modal || state.modal.type === 'settings' || state.modal.type === 'update';
+      if (!proactive) return;
       if (canOpen && (s.manual || updatePromptedVersion !== s.available.version)) {
         updatePromptedVersion = s.available.version;
         state.modal = { type: 'update' };
@@ -2341,7 +2351,10 @@
     if (!action || action === 'noop') return;
     if (action === 'nav') {
       const nav = actionEl.getAttribute('data-nav');
-      navigate(nav === 'library' ? '/library' : (nav === 'downloads' ? '/downloads' : '/browse'));
+      if (nav === 'library') navigate('/library');
+      else if (nav === 'downloads') navigate('/downloads');
+      else if (state.view === 'browse' || state.view === 'store') navigate('/browse');
+      else navigate(lastStorePath());
     } else if (action === 'nav-home') navigate(defaultHomePath());
     else if (action === 'toggle-global-search') toggleGlobalSearch();
     else if (action === 'toggle-library-search') toggleLibrarySearch();
@@ -2930,6 +2943,8 @@
     confirmInstall: confirmInstall,
     cycleLightbox: cycleLightbox,
     selectLightbox: selectLightbox,
+    selectDetailMedia: selectDetailMedia,
+    stepDetailMedia: stepDetailMedia,
     launchLocal: launchLocal,
     refreshAppStore: refreshAppStore,
     requestDownloadsSync: requestDownloadsSync,

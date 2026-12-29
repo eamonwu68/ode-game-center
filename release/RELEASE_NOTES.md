@@ -1,14 +1,15 @@
-# ODE Game Center v2.0.1 (build 22)
+# ODE Game Center v2.0.2 (build 23)
 
-- Released: 2026-12-29T11:01:36.134Z
+- Released: 2026-12-29T11:31:15.602Z
 - ODE baseline: 1.7.0
-- Installer: `ODEGameCenter-Setup-2.0.1.exe` (893446 bytes)
-- SHA-256: `890654f90042568208e7290c34cce65b9cfb4a105a550c6af4c279049746a44d`
+- Installer: `ODEGameCenter-Setup-2.0.2.exe` (894386 bytes)
+- SHA-256: `25298ccf78d3203135737f79025700ae2b872fe9f1fa922fee07dec4d49f4d81`
 - Update feed URL: https://api.github.com/repos/eamonwu68/ode-game-center/releases/latest
 
 ## 更新内容
 
-v2.0.1 更新：
-1. 修复在线更新检查：默认改用 GitHub Releases API 与资产接口（api.github.com + release-assets），在无法直连 github.com 的网络下也能检测新版本并下载安装包；仍保留 latest.json 静态清单作为备用。
-2. 包含 v2.0.0 全部内容：首次启动自动检测并让用户确认游戏下载/安装位置；在应用内选择网盘并直接弹出 ODE 登录窗口保存账号；先提示再确认的 GitHub 更新流程；游戏详情页左侧媒体框（视频/图片 + 缩略图条）与介绍文字重排；以及 --fullscreen 启动支持。
-3. 更新界面显示下载进度，SHA-256 校验失败会中止并保留应用；确认安装后会先退出应用再运行安装器。
+v2.0.2 小版本更新：
+1. 网盘账号登录只保留移动云盘和天翼云盘（这两者才能真正下载 ODE 游戏资源），不再显示其他网盘入口；已存在的其他网盘账号记录不影响显示。
+2. 更新提示策略：小版本（只有末位版本号变化）自动检查时静默，不弹更新窗口也不提示，只有用户自己在「设置 → 检查更新」时弹出；中版本或大版本会在启动后主动提示。
+3. 商城页面记忆：从某个类型/热度排序页面进入游戏详情，用 RT/LT 切换到其他大页面再回到商城，会回到原来选中的商城页面，而不是首页全部游戏。
+4. 游戏详情页媒体手柄操作：LB/RB 用于媒体框上一项/下一项翻页；翻到视频时默认聚焦播放按钮但不自动播放，按 A 才开始播放；翻到图片时默认聚焦查看大图，按 A 打开灯箱。手柄提示与帮助说明同步更新。

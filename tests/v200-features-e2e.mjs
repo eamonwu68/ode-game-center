@@ -214,23 +214,23 @@ async function main() {
     rows: document.querySelectorAll('.pan-accounts-modal .pan-account-row').length,
     panUsers: __epicOde.state.panUsers.length
   }));
-  check('the account manager lists ODE providers (move/tianyi first) and the current saved accounts', panUi.providers.length === 10 && panUi.providers[0] === 'yidong' && panUi.providers[1] === 'tianyi' && panUi.labels.includes('移动云盘') && panUi.labels.includes('天翼云盘') && panUi.labels.includes('夸克网盘') && panUi.rows === panUi.panUsers, panUi);
+  check('the account manager offers only 移动云盘 and 天翼云盘 (the two providers that can actually download ODE games) and lists the current saved accounts', panUi.providers.length === 2 && panUi.providers.join('|') === 'yidong|tianyi' && panUi.labels.join('|') === '移动云盘|天翼云盘' && panUi.rows === panUi.panUsers, panUi);
 
   const getWindows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => ({ id: w.id, title: w.getTitle(), url: w.webContents.getURL() })));
-  await clickSel(page, '.pan-accounts-modal .pan-provider[data-provider="kuake"]');
+  await clickSel(page, '.pan-accounts-modal .pan-provider[data-provider="yidong"]');
   let loginWin = null;
   for (let i = 0; i < 60 && !loginWin; i += 1) {
     await page.waitForTimeout(300);
     const wins = await getWindows();
-    loginWin = wins.find((w) => /pan\.quark\.cn/i.test(w.url)) || null;
+    loginWin = wins.find((w) => /yun\.139\.com/i.test(w.url)) || null;
   }
-  check('choosing 夸克网盘 makes ODE open its own login window directly from the new UI', !!loginWin && /pan\.quark\.cn/i.test(loginWin.url), loginWin || {});
+  check('choosing 移动云盘 makes ODE open its own login window directly from the new UI', !!loginWin && /yun\.139\.com/i.test(loginWin.url), loginWin || {});
   const pendingInfo = await page.evaluate(() => ({
     modal: __epicOde.state.modal ? __epicOde.state.modal.type : null,
     pending: __epicOde.state.modal ? __epicOde.state.modal.pending : null,
     text: (document.querySelector('.pan-accounts-modal .inline-alert.info') || {}).innerText || ''
   }));
-  check('the account manager stays open and explains that the login window is waiting', pendingInfo.modal === 'pan-accounts' && pendingInfo.pending === '夸克网盘' && /登录窗口/.test(pendingInfo.text), pendingInfo);
+  check('the account manager stays open and explains that the login window is waiting', pendingInfo.modal === 'pan-accounts' && pendingInfo.pending === '移动云盘' && /登录窗口/.test(pendingInfo.text), pendingInfo);
   await page.evaluate(() => require('electron').ipcRenderer.send('task', { type: 'baiduLoginWindowClose' }));
   await page.waitForFunction(() => __epicOde.state.modal && __epicOde.state.modal.type === 'pan-accounts' && !__epicOde.state.modal.pending, null, { timeout: 8000 });
   const afterClose = await page.evaluate(() => ({ pending: __epicOde.state.modal.pending, openLoginWindows: typeof require === 'function' ? 0 : 0 }));
@@ -335,7 +335,7 @@ async function main() {
     providers: document.querySelectorAll('.pan-accounts-modal .pan-provider').length,
     onboardingOpen: !!document.querySelector('.onboarding-modal')
   }));
-  check('the onboarding login button opens the in-app account manager (not legacy)', onboardingLogin.modal === 'pan-accounts' && onboardingLogin.providers === 10 && onboardingLogin.onboardingOpen === false, onboardingLogin);
+  check('the onboarding login button opens the in-app account manager (not legacy) with only 移动云盘 and 天翼云盘', onboardingLogin.modal === 'pan-accounts' && onboardingLogin.providers === 2 && onboardingLogin.onboardingOpen === false, onboardingLogin);
   await clickSel(page, '.pan-accounts-modal .modal-foot [data-action="close-modal"]');
   await page.waitForFunction(() => !__epicOde.state.modal, null, { timeout: 5000 });
   await closeApp(app);

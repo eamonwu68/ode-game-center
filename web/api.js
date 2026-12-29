@@ -248,6 +248,7 @@ const state = {
   homeToken: 0,
   libHeroIndex: 0,
   ranking: '',
+  lastBrowsePath: '',
   libraryLoaded: false,
   browse: { cat: '5', q: '', ranking: '', page: 1, list: [], total: 0, pageSize: 24, parentList: [], loading: false, loadingMore: false, error: '', token: 0, loadedKey: '' },
   detail: { mode: 'online', id: null, loading: true, error: '', game: null, detail: null, packages: [], allPackages: [], omitted: 0, expanded: false, mediaIndex: 0, localId: null, local: null, token: 0, origin: 'store' },
@@ -672,27 +673,25 @@ function activePanAccount(category) {
   return state.panUsers.find(function (acc) { return acc && acc.panCategory === category && !acc.erron; }) || null;
 }
 
-/* v2.0: cloud-drive login providers supported by ODE's main process. Sending
-   the task opens ODE's own login window; ODE then stores the credential locally. */
+/* v2.0.2: only the two providers that can actually supply game resources in
+   ODE are offered for login. Other ODE account types are intentionally hidden;
+   existing rows still get a readable label below. */
 const PAN_LOGIN_PROVIDERS = [
   { key: 'yidong', label: '移动云盘', task: 'firingyidongLogin', recommended: true },
-  { key: 'tianyi', label: '天翼云盘', task: 'firingTianYiLogin', recommended: true },
-  { key: 'kuake', label: '夸克网盘', task: 'firingKuakeuLogin' },
-  { key: 'baidu', label: '百度网盘', task: 'firingBaiduLogin' },
-  { key: '123pan', label: '123云盘', task: 'firing123panLogin' },
-  { key: 'xunlei', label: '迅雷云盘', task: 'firingXunleiLogin' },
-  { key: 'guangya', label: '光鸭云盘', task: 'firingGuangyaLogin' },
-  { key: 'pikpak', label: 'PikPak', task: 'firingPikpakLogin' },
-  { key: 'liantong', label: '联通云盘', task: 'firingLiantongLogin' },
-  { key: 'uc', label: 'UC 网盘', task: 'firingUcLogin' }
+  { key: 'tianyi', label: '天翼云盘', task: 'firingTianYiLogin', recommended: true }
 ];
+const PAN_ACCOUNT_LABELS = {
+  yidong: '移动云盘', tianyi: '天翼云盘', kuake: '夸克网盘', baidu: '百度网盘',
+  '123pan': '123云盘', xunlei: '迅雷云盘', guangya: '光鸭云盘', pikpak: 'PikPak',
+  liantong: '联通云盘', uc: 'UC 网盘'
+};
 function panProviderInfo(key) {
   const wanted = String(key || '').toLowerCase();
   return PAN_LOGIN_PROVIDERS.find(function (p) { return p.key === wanted; }) || null;
 }
 function panProviderLabel(category) {
-  const info = panProviderInfo(category);
-  return info ? info.label : (String(category || '') || '网盘');
+  const key = String(category || '').toLowerCase();
+  return PAN_ACCOUNT_LABELS[key] || String(category || '') || '网盘';
 }
 
 /* ---------- ODE package / source helpers ---------- */

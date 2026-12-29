@@ -1,6 +1,6 @@
 {
   "name": "ode-game-center",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "private": false,
   "license": "MIT",
   "description": "ODE Game Center: an Epic-style local library + ODE storefront shell, with Xbox-layout gamepad support, playtime tracking, versioned installer and auto-update packaging.",
@@ -32,7 +32,8 @@
     "test:reviews": "node tests/library-downloads-reviews-e2e.mjs",
     "test:delete": "node tests/download-delete-e2e.mjs",
     "test:uninstall": "node tests/uninstall-game-e2e.mjs",
-    "test:v200": "node tests/v200-features-e2e.mjs"
+    "test:v200": "node tests/v200-features-e2e.mjs",
+    "test:v202": "node tests/v202-features-e2e.mjs"
   },
   "engines": {
     "node": ">=18"

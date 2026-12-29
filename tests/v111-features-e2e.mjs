@@ -273,15 +273,16 @@ async function main() {
   });
   check('online detail places 安装包 as the first card in the right column, not in the main column and no longer under media/about', detailLayout.inSide && detailLayout.inMain === false && detailLayout.sideFirstChild === true && detailLayout.packageRows === pkgCount && detailLayout.installButtons === pkgCount && /^安装包/.test(detailLayout.heading) && detailLayout.mainSections.join('|') === '预告与画面|关于这款游戏' && detailLayout.mainSections.indexOf('安装包') < 0 && detailLayout.duplicateIds === 1 && detailLayout.geometry.pkgLeft >= detailLayout.geometry.sideLeft && detailLayout.geometry.pkgRight <= detailLayout.geometry.sideRight + 1 && detailLayout.geometry.pkgLeft > detailLayout.geometry.mainRight && detailLayout.geometry.pkgTop <= detailLayout.geometry.infoTop, detailLayout);
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-detail-right-install.png') });
-  // v1.13: LB/RB now scroll non-catalog pages (formerly the analog LT/RT scrolling).
+  // v2.0.2: on a game detail page LB/RB page the media box (video/images)
+  // instead of scrolling the page; LT/RT still switch big pages.
   await page.evaluate(() => { document.getElementById('main').scrollTop = 0; });
   await page.waitForTimeout(250);
-  const scrollStart = await page.evaluate(() => ({ top: document.getElementById('main').scrollTop, max: document.getElementById('main').scrollHeight - document.getElementById('main').clientHeight, view: __epicOde.state.view }));
-  await press(BTN.RB, 520, 260);
-  const scrollDown = await page.evaluate(() => ({ top: document.getElementById('main').scrollTop }));
-  await press(BTN.LB, 300, 260);
-  const scrollUp = await page.evaluate(() => document.getElementById('main').scrollTop);
-  check('on a detail page (not Store/Library), holding RB scrolls the page down and LB scrolls back up — shoulders replace the old trigger scrolling', scrollStart.view === 'detail' && scrollStart.max > 100 && scrollDown.top > scrollStart.top + 50 && scrollUp < scrollDown.top - 20, { scrollStart, scrollDown, scrollUp });
+  const mediaStart = await page.evaluate(() => ({ view: __epicOde.state.view, index: __epicOde.state.detail.mediaIndex, count: document.querySelectorAll('.detail-media-thumb').length }));
+  await press(BTN.RB, 300, 300);
+  const mediaNext = await page.evaluate(() => ({ index: __epicOde.state.detail.mediaIndex, focus: (document.activeElement || {}).className || '' }));
+  await press(BTN.LB, 300, 300);
+  const mediaBack = await page.evaluate(() => ({ index: __epicOde.state.detail.mediaIndex, focus: (document.activeElement || {}).className || '' }));
+  check('on a game detail page, RB/LB page the media box next/previous (and focus the play or lightbox control) instead of scrolling the page', mediaStart.view === 'detail' && mediaStart.count > 1 && mediaNext.index === (mediaStart.index + 1) % mediaStart.count && mediaBack.index === mediaStart.index && /video-play-btn|detail-media-image/.test(mediaBack.focus), { mediaStart, mediaNext, mediaBack });
   check('no page/console errors during v1.11 feature checks', errors.length === 0, errors.slice(0, 5));
 
   fs.mkdirSync(path.join(ROOT, 'verification'), { recursive: true });

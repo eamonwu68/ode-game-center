@@ -318,6 +318,19 @@
     updateHints();
   }
 
+  /* v2.0.2: after LB/RB paging in the detail media box, put the gamepad focus
+     on the action that matches the new item: play (without autoplay) for a
+     video, or the lightbox button for an image. */
+  function focusDetailMediaControl() {
+    if (!GP.ready || GP.inputMode !== 'gamepad' || state.view !== 'detail' || state.modal) return false;
+    const stage = document.querySelector('.detail-media-stage');
+    if (!stage) return false;
+    const target = stage.querySelector('.video-play-btn') || stage.querySelector('.detail-media-image');
+    if (!target) return false;
+    focusElement(target);
+    return true;
+  }
+
   function centerGenreTile(el) {
     const strip = el && el.closest ? el.closest('.genre-rail') : null;
     if (!strip) return;
@@ -971,7 +984,7 @@
       mapRow([{ text: 'B', cls: 'b' }], '返回 / 取消', '关闭弹窗、返回上一页；键盘打开时取消输入'),
       mapRow([{ text: 'X', cls: 'x' }], '快捷操作', '卡片快捷安装或启动；任务暂停 / 继续；键盘退格'),
       mapRow([{ text: 'Y', cls: 'y' }], '切换热度筛选', '商城与类型页在「最新 / 周热度 / 全部热度」之间循环；键盘打开时仍用于切换字符页'),
-      mapRow([{ text: 'LB', cls: 'gp-pill' }, { text: 'RB', cls: 'gp-pill' }], '切换类型 / 封面', '商城与类型页切换游戏类型页面；本地库切换封面大图游戏；其他页面按住整页滚动'),
+      mapRow([{ text: 'LB', cls: 'gp-pill' }, { text: 'RB', cls: 'gp-pill' }], '切换类型 / 封面', '商城与类型页切换游戏类型页面；本地库切换封面大图游戏；游戏详情页切换媒体（视频聚焦播放、图片聚焦查看大图）；其他页面按住整页滚动'),
       mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '切换页面', '商城 · 库 · 下载；安装弹窗内切换版本；键盘切页'),
       mapRow([{ text: '右摇杆', cls: 'gp-pill' }], '连续滚动', '上下滚动页面、详情或弹窗内容'),
       mapRow([{ text: '≡', cls: 'gp-pill' }], '菜单 / 设置', '打开设置与连接状态；键盘中为完成输入'),
@@ -1351,9 +1364,14 @@
       return items;
     }
     if (view === 'detail') {
-      const items = [[A, '选择']];
+      const playFocused = !!(focused && focused.classList && focused.classList.contains('video-play-btn'));
+      const imageFocused = !!(focused && focused.classList && focused.classList.contains('detail-media-image'));
+      const items = [[A, playFocused ? '播放' : (imageFocused ? '查看大图' : '选择')]];
       if (quick) items.push([X, quick.label]);
       items.push([B, '返回'], [LT, RT, '切换'], [VIEW, fullLabel]);
+      if (document.querySelectorAll('.detail-media-thumb').length > 1) {
+        items.splice(items.length - 1, 0, [LB, RB, '切换媒体']);
+      }
       return items;
     }
     return [[A, '选择'], [B, '返回'], [VIEW, fullLabel]];
@@ -1433,6 +1451,7 @@
     const main = document.getElementById('main');
     const libraryMode = !GP.vkFlag && !GP.helpOpen && !state.modal && state.view === 'library' && state.library.items.length > 1;
     const storeMode = !GP.vkFlag && !GP.helpOpen && !state.modal && (state.view === 'store' || state.view === 'browse');
+    const detailMediaMode = !GP.vkFlag && !GP.helpOpen && !state.modal && state.view === 'detail' && state.detail && state.detail.mode === 'online' && document.querySelectorAll('.detail-media-thumb').length > 1;
     // v1.13 remap: LB/RB now do what LT/RT used to do here (type pages, hero
     // covers, and scrolling other pages); LT/RT switch pages in processButtons.
     const nextEdge = !!input.typeNext && !GP.typeNextHeld;
@@ -1450,6 +1469,13 @@
         rememberCurrentGenrePage();
         const target = window.__epicOde.cycleStoreGenre(-1);
         if (target) { GP.pendingGenreFocus = String(target); haptic('light'); }
+      }
+    } else if (detailMediaMode) {
+      if (nextEdge && window.__epicOde && typeof window.__epicOde.stepDetailMedia === 'function') {
+        if (window.__epicOde.stepDetailMedia(1)) { focusDetailMediaControl(); haptic('light'); }
+      }
+      if (prevEdge && window.__epicOde && typeof window.__epicOde.stepDetailMedia === 'function') {
+        if (window.__epicOde.stepDetailMedia(-1)) { focusDetailMediaControl(); haptic('light'); }
       }
     } else {
       const target = getScrollContainer();

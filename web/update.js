@@ -81,7 +81,7 @@
       case 'checking': return '正在检查更新…';
       case 'up-to-date': return '已是最新版本（v' + v + '）';
       case 'disabled': return '未配置在线更新源；可用新版安装包升级。';
-      case 'available': return '发现新版本 v' + (a && a.version) + '（当前 v' + v + '）';
+      case 'available': return (a && a.kind === 'patch' ? '发现小版本 v' : '发现新版本 v') + (a && a.version) + '（当前 v' + v + '）';
       case 'downloading': {
         const pct = UC.total > 0 ? Math.min(100, Math.round((UC.downloaded / UC.total) * 100)) : 0;
         return '正在下载 v' + (a && a.version) + (pct ? ' · ' + pct + '%' : '…');
@@ -102,6 +102,17 @@
       if (x < y) return -1;
     }
     return 0;
+  }
+
+  /* v2.0.2 notification policy: only minor/major releases are pushed
+     proactively by the startup check; patch releases stay silent until the
+     user clicks 检查更新. */
+  function updateKind(nextVersion) {
+    const cur = String(APP.version || '0').split('-')[0].split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    const next = String(nextVersion || '0').split('-')[0].split('.').map(function (x) { return parseInt(x, 10) || 0; });
+    if ((next[0] || 0) > (cur[0] || 0)) return 'major';
+    if ((next[0] || 0) === (cur[0] || 0) && (next[1] || 0) > (cur[1] || 0)) return 'minor';
+    return 'patch';
   }
 
   function fetchBuffer(urlStr, redirects, headers) {
@@ -302,7 +313,7 @@
       if (!feed.setupUrl) throw new Error('更新清单缺少 installer 地址');
       let setupUrl;
       try { setupUrl = new NodeURL(String(feed.setupUrl), usedUrl).toString(); } catch (e) { throw new Error('更新清单的 installer 地址无效'); }
-      UC.available = { version: feed.version, notes: feed.notes || '', setupUrl: setupUrl, sha256: String(feed.sha256).toLowerCase(), size: Number(feed.size) || 0, releasedAt: feed.releasedAt || '' };
+      UC.available = { version: feed.version, kind: updateKind(feed.version), notes: feed.notes || '', setupUrl: setupUrl, sha256: String(feed.sha256).toLowerCase(), size: Number(feed.size) || 0, releasedAt: feed.releasedAt || '' };
       UC.downloaded = 0;
       UC.total = Number(feed.size) || 0;
       UC.status = 'available';
@@ -361,6 +372,7 @@
     getState: getState,
     statusText: statusText,
     compareVersions: compareVersions,
+    updateKind: updateKind,
     checkNow: function () { return checkInternal(true); },
     installAvailable: installAvailable,
     autoCheck: function () {

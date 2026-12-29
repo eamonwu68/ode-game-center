@@ -1215,8 +1215,9 @@ function renderSettingsModalHtml(m) {
       '</div>' +
       '<div class="settings-group"><h3>版本</h3>' +
         '<div class="settings-about"><b>ODE Game Center v' + esc(appMeta.version) + '</b> <span class="version-build">' + esc(String(appMeta.build || 1)) + '</span>' +
-          '<div class="version-sub">新版安装包会自动覆盖升级，保留账号与记录。</div></div>' +
+        '<div class="version-sub">新版安装包会自动覆盖升级，保留账号与记录。</div></div>' +
         '<div class="field-hint" id="settings-update-hint" style="margin-top:11px">' + esc(updateStatus) + '</div>' +
+        '<div class="field-hint" style="margin-top:6px">小版本更新仅在你点击「检查更新」后提示；中版本或大版本会在启动后主动提示。</div>' +
         '<div class="settings-actions" style="margin-top:12px">' +
           '<button type="button" class="btn btn-secondary btn-small" data-action="check-updates">' + icon('refresh', 14) + '检查更新</button>' +
         '</div>' +
@@ -1242,7 +1243,7 @@ function renderOnboardingModalHtml(m) {
       '<button type="button" class="icon-btn" data-action="onboarding-skip" title="关闭">' + icon('close', 18) + '</button></div>' +
     '<div class="modal-body">' +
       '<div class="onboarding-steps">' +
-        '<div class="onboarding-step"><b>1</b><div><h4>选择网盘</h4><p>点击「登录网盘账号」，选择移动云盘或天翼云盘；也支持夸克、百度等其他网盘。</p></div></div>' +
+        '<div class="onboarding-step"><b>1</b><div><h4>选择网盘</h4><p>点击「登录网盘账号」，选择移动云盘或天翼云盘；这两个网盘可用于下载 ODE 游戏资源。</p></div></div>' +
         '<div class="onboarding-step"><b>2</b><div><h4>在弹出窗口登录</h4><p>登录窗口会直接打开，完成登录后凭证自动保存，只存在本机。</p></div></div>' +
         '<div class="onboarding-step"><b>3</b><div><h4>开始使用</h4><p>账号保存成功后即可安装和游玩，不再需要回到原版界面。</p></div></div>' +
       '</div>' +
