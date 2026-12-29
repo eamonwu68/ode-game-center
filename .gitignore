@@ -2,6 +2,7 @@
 /.local-notes/
 /screenshots/
 /verification/
+/assets/ode-game-center-cover.png
 
 # ---- ODE runtime / proprietary baseline (never redistribute) ----
 /backup/

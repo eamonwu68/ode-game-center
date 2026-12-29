@@ -1,4 +1,4 @@
-/* ODE Game Center updates: version metadata, optional HTTPS update feed, verified installer.
+/* ODE Game Center updates: GitHub Releases feed (latest.json), opt-in download and a verified installer.
    Runs in the renderer with Node integration (same model as the rest of the shell). */
 (function () {
   const fs = require('fs');
@@ -12,6 +12,7 @@
   const remote = require('electron').remote;
 
   const APP = window.__ODE_GC_VERSION__ || { version: '0.0.0', build: 0, appName: 'ODE Game Center', updateFeedUrl: '' };
+  const DEFAULT_FEED_URL = 'https://github.com/eamonwu68/ode-game-center/releases/latest/download/latest.json';
   const UC = {
     current: APP,
     checking: false,
@@ -21,8 +22,12 @@
     lastCheckedAt: 0,
     lastError: '',
     available: null,
-    feed: null
+    feed: null,
+    downloaded: 0,
+    total: 0
   };
+  let installInFlight = false;
+  let lastProgressEmit = 0;
 
   function emit() {
     try {
@@ -41,12 +46,14 @@
       lastError: UC.lastError,
       lastErrorStack: UC.lastErrorStack || '',
       available: UC.available,
-      feed: UC.feed
+      feed: UC.feed,
+      downloaded: UC.downloaded,
+      total: UC.total
     };
   }
 
   function readUpdateConfig() {
-    const cfg = { feedUrl: String(APP.updateFeedUrl || '').trim(), autoCheck: true };
+    const cfg = { feedUrl: String(APP.updateFeedUrl || '').trim() || DEFAULT_FEED_URL, autoCheck: true };
     try {
       const exeDir = path.dirname(remote.app.getPath('exe'));
       const candidates = [path.join(exeDir, 'update-config.json'), path.join(exeDir, '..', 'update-config.json')];
@@ -65,15 +72,19 @@
 
   function statusText() {
     const v = APP.version;
+    const a = UC.available;
     switch (UC.status) {
       case 'checking': return '正在检查更新…';
-      case 'up-to-date': return '已是最新版本';
+      case 'up-to-date': return '已是最新版本（v' + v + '）';
       case 'disabled': return '未配置在线更新源；可用新版安装包升级。';
-      case 'available': return '发现 v' + (UC.available && UC.available.version);
-      case 'downloading': return '正在下载 v' + (UC.available && UC.available.version) + '…';
-      case 'installing': return '正在安装 v' + (UC.available && UC.available.version) + '…';
+      case 'available': return '发现新版本 v' + (a && a.version) + '（当前 v' + v + '）';
+      case 'downloading': {
+        const pct = UC.total > 0 ? Math.min(100, Math.round((UC.downloaded / UC.total) * 100)) : 0;
+        return '正在下载 v' + (a && a.version) + (pct ? ' · ' + pct + '%' : '…');
+      }
+      case 'installing': return '正在安装 v' + (a && a.version) + '，应用即将重启…';
       case 'error': return '更新失败：' + (UC.lastError || '未知错误');
-      default: return 'v' + v + (readUpdateConfig().feedUrl ? ' · 已配置更新源' : ' · 未配置在线更新源');
+      default: return '当前版本 v' + v + ' · 在线检查已就绪';
     }
   }
 
@@ -122,13 +133,18 @@
     });
   }
 
-  function downloadToFile(urlStr, destPath, redirects) {
+  function downloadToFile(urlStr, destPath, redirects, onProgress) {
     const left = redirects === undefined ? 5 : redirects;
     return new Promise(function (resolve, reject) {
       let u;
       try { u = new NodeURL(urlStr); } catch (e) { reject(new Error('安装包地址无效')); return; }
       if (u.protocol === 'file:') {
-        try { fs.copyFileSync(decodeURIComponent(u.pathname.replace(/^\/([A-Za-z]:)/, '$1')), destPath); resolve(); } catch (e) { reject(e); }
+        try {
+          fs.copyFileSync(decodeURIComponent(u.pathname.replace(/^\/([A-Za-z]:)/, '$1')), destPath);
+          const size = fs.statSync(destPath).size;
+          if (onProgress) onProgress(size, size);
+          resolve();
+        } catch (e) { reject(e); }
         return;
       }
       if (u.protocol !== 'https:' && u.protocol !== 'http:') { reject(new Error('仅支持 https / http 更新源')); return; }
@@ -138,11 +154,17 @@
           res.resume();
           if (left <= 0) { reject(new Error('重定向次数过多')); return; }
           let nextUrl; try { nextUrl = new NodeURL(res.headers.location, u).toString(); } catch (e) { reject(e); return; }
-          downloadToFile(nextUrl, destPath, left - 1).then(resolve, reject);
+          downloadToFile(nextUrl, destPath, left - 1, onProgress).then(resolve, reject);
           return;
         }
         if (res.statusCode !== 200) { res.resume(); reject(new Error('安装包地址返回 HTTP ' + res.statusCode)); return; }
+        const total = Number(res.headers['content-length']) || 0;
+        let received = 0;
         const out = fs.createWriteStream(destPath);
+        res.on('data', function (chunk) {
+          received += chunk.length;
+          if (onProgress) onProgress(received, total);
+        });
         res.pipe(out);
         out.on('finish', function () { out.close(function () { resolve(); }); });
         out.on('error', reject);
@@ -173,12 +195,25 @@
     });
     child.unref();
     setTimeout(function () {
-      try { require('electron').ipcRenderer.send('task', { type: 'closeWin' }); } catch (e) { /* app is already closing */ }
+      let electron = null;
+      try { electron = require('electron'); electron.ipcRenderer.send('task', { type: 'closeWin' }); } catch (e) { /* app is already closing */ }
+      /* Graceful close can be vetoed (for example by a pending dialog or a
+         harness-attached page); never leave the running exe locked while the
+         NSIS installer tries to replace it. Ask the app to quit, then hard-exit. */
+      setTimeout(function () {
+        try { if (electron && electron.remote && electron.remote.app) electron.remote.app.quit(); } catch (e) { /* ignore */ }
+        setTimeout(function () {
+          try { if (electron && electron.remote && electron.remote.app) electron.remote.app.exit(0); } catch (e) { /* ignore */ }
+        }, 700);
+      }, 600);
     }, 1400);
   }
 
+  /* Check only: fetch the feed and validate it. Downloading/installing is always
+     a separate, explicit user action (installAvailable), never a side effect of
+     the automatic startup check. */
   async function checkInternal(manual) {
-    if (UC.checking || UC.status === 'installing') return false;
+    if (UC.checking || installInFlight) return false;
     const cfg = readUpdateConfig();
     UC.feedUrl = cfg.feedUrl;
     UC.manual = !!manual;
@@ -205,28 +240,13 @@
       }
       if (!feed.sha256 || !/^[a-fA-F0-9]{64}$/.test(String(feed.sha256))) throw new Error('更新清单缺少 SHA-256 校验值');
       if (!feed.setupUrl) throw new Error('更新清单缺少 installer 地址');
-      const setupUrl = new NodeURL(String(feed.setupUrl), cfg.feedUrl).toString();
+      let setupUrl;
+      try { setupUrl = new NodeURL(String(feed.setupUrl), cfg.feedUrl).toString(); } catch (e) { throw new Error('更新清单的 installer 地址无效'); }
       UC.available = { version: feed.version, notes: feed.notes || '', setupUrl: setupUrl, sha256: String(feed.sha256).toLowerCase(), size: Number(feed.size) || 0, releasedAt: feed.releasedAt || '' };
+      UC.downloaded = 0;
+      UC.total = Number(feed.size) || 0;
       UC.status = 'available';
-      emit();
-      UC.status = 'downloading';
-      emit();
-      const setupPath = path.join(os.tmpdir(), 'ODEGameCenter-Setup-' + feed.version + '-' + Date.now() + '.exe');
-      try {
-        await downloadToFile(setupUrl, setupPath);
-        const st = fs.statSync(setupPath);
-        if (UC.available.size && st.size !== UC.available.size) throw new Error('安装包大小不匹配（应为 ' + UC.available.size + ' 字节）');
-        const actual = sha256File(setupPath);
-        if (actual !== UC.available.sha256) throw new Error('安装包 SHA-256 校验失败');
-        UC.status = 'installing';
-        UC.available.setupPath = setupPath;
-        emit();
-        runInstaller(setupPath);
-        return true;
-      } catch (e) {
-        try { if (fs.existsSync(setupPath)) fs.unlinkSync(setupPath); } catch (e2) { /* ignore */ }
-        throw e;
-      }
+      return true;
     } catch (err) {
       UC.lastError = (err && err.message) || String(err);
       UC.lastErrorStack = (err && err.stack) || '';
@@ -238,12 +258,58 @@
     }
   }
 
+  async function installAvailable() {
+    if (installInFlight || UC.checking) return false;
+    const a = UC.available;
+    if (!a || !a.setupUrl) return false;
+    installInFlight = true;
+    UC.lastError = '';
+    UC.downloaded = 0;
+    UC.total = a.size || 0;
+    UC.status = 'downloading';
+    emit();
+    const setupPath = path.join(os.tmpdir(), 'ODEGameCenter-Setup-' + a.version + '-' + Date.now() + '.exe');
+    try {
+      await downloadToFile(a.setupUrl, setupPath, 5, function (received, total) {
+        UC.downloaded = received;
+        if (total) UC.total = total;
+        const now = Date.now();
+        if (now - lastProgressEmit > 400) { lastProgressEmit = now; emit(); }
+      });
+      const st = fs.statSync(setupPath);
+      if (a.size && st.size !== a.size) throw new Error('安装包大小不匹配（应为 ' + a.size + ' 字节）');
+      const actual = sha256File(setupPath);
+      if (actual !== a.sha256) throw new Error('安装包 SHA-256 校验失败');
+      UC.status = 'installing';
+      a.setupPath = setupPath;
+      emit();
+      runInstaller(setupPath);
+      return true;
+    } catch (err) {
+      UC.lastError = (err && err.message) || String(err);
+      UC.lastErrorStack = (err && err.stack) || '';
+      UC.status = 'error';
+      try { if (fs.existsSync(setupPath)) fs.unlinkSync(setupPath); } catch (e2) { /* ignore */ }
+      emit();
+      return false;
+    } finally {
+      installInFlight = false;
+    }
+  }
+
   window.UpdateCenter = {
     getState: getState,
     statusText: statusText,
     compareVersions: compareVersions,
     checkNow: function () { return checkInternal(true); },
-    autoCheck: function () { var cfg = readUpdateConfig(); UC.feedUrl = cfg.feedUrl; if (!cfg.feedUrl || cfg.autoCheck === false) return Promise.resolve(false); return checkInternal(false); },
-    readUpdateConfig: readUpdateConfig
+    installAvailable: installAvailable,
+    autoCheck: function () {
+      var cfg = readUpdateConfig();
+      UC.feedUrl = cfg.feedUrl;
+      if (!cfg.feedUrl || cfg.autoCheck === false) return Promise.resolve(false);
+      return checkInternal(false);
+    },
+    readUpdateConfig: readUpdateConfig,
+    defaultFeedUrl: DEFAULT_FEED_URL
   };
 })();

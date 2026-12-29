@@ -58,13 +58,13 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "ODE Game Center 界面外壳；ODE 
 !define MUI_WELCOMEPAGE_TEXT "ODE Game Center 是为 ODE 多功能助手打造的 Epic 风格本地游戏中心。$\r$\n$\r$\n全新安装：安装器会从 ODE 官方网站（${ODE_HOMEPAGE}）下载并校验官方 ODE ${ODE_BASELINE} 安装包，再将其中的官方组件解压到本程序私有目录并写入界面层；不会运行官方安装器，也不会修改系统里已有的 ODE 安装或注册表。安装包本身不包含 ODE 专有程序文件，也不包含任何人的网盘账号或登录凭据。$\r$\n$\r$\n覆盖升级：如果已经安装旧版 ODE Game Center，安装器会自动检测版本并覆盖界面层，保留你的网盘登录、游戏库和游玩时间记录。$\r$\n$\r$\n点击「下一步」继续。"
 !define MUI_DIRECTORYPAGE_TEXT_TOP "选择 ODE Game Center 的安装位置。每个 Windows 用户都会安装在自己的目录中，不需要管理员权限。"
 !define MUI_FINISHPAGE_TITLE "ODE Game Center ${APP_VERSION} 已安装"
-!define MUI_FINISHPAGE_TEXT "现在可以启动 ODE Game Center。$\r$\n$\r$\n主界面默认进入本地游戏库，焦点在最近游玩的游戏上；商城对应 ODE 的 PC 游戏专区。$\r$\n$\r$\n首次使用请按引导登录你自己的移动云盘或天翼云盘账号。网盘登录信息只保存在本机 %APPDATA%\\ODE Game Center 中，升级或覆盖安装不会清除。"
+!define MUI_FINISHPAGE_TEXT "现在可以启动 ODE Game Center。$\r$\n$\r$\n首次打开会先请你确认游戏下载与安装位置（已按你的磁盘自动推荐）；随后按引导直接选择网盘并在弹出的登录窗口登录。网盘登录信息只保存在本机 %APPDATA%\\ODE 多功能助手 中，升级或覆盖安装不会清除。"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchAppAtFinish
 !define MUI_FINISHPAGE_RUN_TEXT "启动 ODE Game Center"
 !define MUI_FINISHPAGE_LINK "ODE 官方网站（获取官方组件与更新说明）"
 !define MUI_FINISHPAGE_LINK_LOCATION "${ODE_HOMEPAGE}"
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "卸载 ODE Game Center 会移除程序文件与快捷方式。不会删除 %APPDATA%\\ODE Game Center 中的网盘登录、游戏库记录与游玩时间。"
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "卸载 ODE Game Center 会移除程序文件与快捷方式。不会删除 %APPDATA%\\ODE 多功能助手 中的网盘登录、游戏库记录与游玩时间。"
 !define MUI_UNCONFIRMPAGE_TEXT_LOCATION "卸载 ODE Game Center ${APP_VERSION}"
 
 !insertmacro MUI_PAGE_WELCOME
@@ -184,5 +184,5 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ODEGameCenter"
   DeleteRegKey HKCU "Software\ODEGameCenter"
   RMDir /r "$INSTDIR"
-  ; %APPDATA%\ODE Game Center (accounts, game library, playtime) is intentionally preserved.
+  ; %APPDATA%\ODE 多功能助手 (accounts, game library, playtime) is intentionally preserved.
 SectionEnd

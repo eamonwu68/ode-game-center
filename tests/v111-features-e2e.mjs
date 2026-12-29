@@ -34,7 +34,7 @@ async function main() {
   const env = Object.assign({}, process.env); delete env.ELECTRON_RUN_AS_NODE;
   const app = await electron.launch({ executablePath: exe, args: ['--user-data-dir=' + userData], env, timeout: 30000 });
   const page = await app.firstWindow({ timeout: 30000 });
-  const errors = []; page.on('pageerror', e => errors.push('PAGE ' + (e.stack || e))); page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); });
+  const errors = []; page.on('pageerror', e => errors.push('PAGE ' + (e.stack || e))); page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE ' + m.text()); }); page.on('response', r => { if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url()); });
   await page.waitForFunction(() => window.__epicOde && __epicOde.state.booted && __epicOde.state.libraryLoaded && __epicOde.state.view === 'library', null, { timeout: 20000 });
   await page.waitForTimeout(700);
   await page.context().addInitScript(function mockXboxGamepad() {
@@ -88,9 +88,25 @@ async function main() {
   check('the unified genre rail lists 全部类型 plus at least 5 game types', tiles.length >= 6 && tiles[0].cat === '5' && /全部类型/.test(tiles[0].name), tiles.slice(0, 4));
   let expected = 0;
   const stepGenre = async (dir, holdMs, restMs) => {
+    const prevCat = tiles[expected].cat;
     expected = (expected + dir + tiles.length) % tiles.length;
-    await press(dir > 0 ? BTN.RB : BTN.LB, holdMs, restMs);
-    await page.waitForFunction(({ cat, loading }) => __epicOde.state.view === 'browse' && __epicOde.state.browse.cat === cat && !__epicOde.state.browse.loading && !!document.querySelector('.genre-tile.active[data-cat="' + cat + '"]'), { cat: tiles[expected].cat, loading: false }, { timeout: 20000 });
+    const wantCat = tiles[expected].cat;
+    const waitForCat = () => page.waitForFunction(({ cat }) => __epicOde.state.view === 'browse' && __epicOde.state.browse.cat === cat && !__epicOde.state.browse.loading && !!document.querySelector('.genre-tile.active[data-cat="' + cat + '"]'), { cat: wantCat }, { timeout: 20000 });
+    let reached = false;
+    for (let attempt = 0; attempt < 3 && !reached; attempt += 1) {
+      await press(dir > 0 ? BTN.RB : BTN.LB, holdMs, restMs);
+      try { await waitForCat(); reached = true; } catch (e) {
+        // An occasional press is lost when the test window loses foreground focus
+        // (the gamepad loop correctly pauses while unfocused). Retry only when the
+        // selected genre did not move at all, so a slow real transition is never
+        // double-triggered.
+        const cur = await page.evaluate(() => __epicOde.state.browse.cat);
+        if (cur === wantCat) { reached = true; break; }
+        if (cur !== prevCat) throw e;
+        await page.waitForTimeout(350);
+      }
+    }
+    if (!reached) await waitForCat();
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.waitForTimeout(230);
     return focusInfo();
@@ -255,7 +271,7 @@ async function main() {
     const sr = side.getBoundingClientRect(); const mr = mainCol.getBoundingClientRect(); const pr = pkgs.getBoundingClientRect(); const info = side.querySelector('.info-card'); const ir = info.getBoundingClientRect();
     return { id: __epicOde.state.detail.id, title: (document.querySelector('.detail-titles h1') || {}).innerText || '', inSide: !!(side && pkgs && side.contains(pkgs)), inMain: !!(mainCol && pkgs && mainCol.contains(pkgs)), sideFirstChild: !!(side && pkgs && side.firstElementChild === pkgs), packageRows: pkgs.querySelectorAll('.package-row').length, installButtons: pkgs.querySelectorAll('[data-action="open-install"]').length, heading: (pkgs.querySelector('h2') || {}).innerText.replace(/\s+/g, ' ').trim(), mainSections: Array.from(mainCol.querySelectorAll('.content-section h2')).map(h => h.innerText.trim()), duplicateIds: document.querySelectorAll('#packages').length, geometry: { mainRight: Math.round(mr.right), sideLeft: Math.round(sr.left), sideRight: Math.round(sr.right), pkgLeft: Math.round(pr.left), pkgRight: Math.round(pr.right), pkgTop: Math.round(pr.top), sideTop: Math.round(sr.top), infoTop: Math.round(ir.top) }, gridCols: getComputedStyle(document.querySelector('.detail-grid')).gridTemplateColumns };
   });
-  check('online detail places 安装包 as the first card in the right column, not in the main column and no longer under media/about', detailLayout.inSide && detailLayout.inMain === false && detailLayout.sideFirstChild === true && detailLayout.packageRows === pkgCount && detailLayout.installButtons === pkgCount && /^安装包/.test(detailLayout.heading) && detailLayout.mainSections.join('|') === '关于这款游戏|预告与画面' && detailLayout.mainSections.indexOf('安装包') < 0 && detailLayout.duplicateIds === 1 && detailLayout.geometry.pkgLeft >= detailLayout.geometry.sideLeft && detailLayout.geometry.pkgRight <= detailLayout.geometry.sideRight + 1 && detailLayout.geometry.pkgLeft > detailLayout.geometry.mainRight && detailLayout.geometry.pkgTop <= detailLayout.geometry.infoTop, detailLayout);
+  check('online detail places 安装包 as the first card in the right column, not in the main column and no longer under media/about', detailLayout.inSide && detailLayout.inMain === false && detailLayout.sideFirstChild === true && detailLayout.packageRows === pkgCount && detailLayout.installButtons === pkgCount && /^安装包/.test(detailLayout.heading) && detailLayout.mainSections.join('|') === '预告与画面|关于这款游戏' && detailLayout.mainSections.indexOf('安装包') < 0 && detailLayout.duplicateIds === 1 && detailLayout.geometry.pkgLeft >= detailLayout.geometry.sideLeft && detailLayout.geometry.pkgRight <= detailLayout.geometry.sideRight + 1 && detailLayout.geometry.pkgLeft > detailLayout.geometry.mainRight && detailLayout.geometry.pkgTop <= detailLayout.geometry.infoTop, detailLayout);
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v111-detail-right-install.png') });
   // v1.13: LB/RB now scroll non-catalog pages (formerly the analog LT/RT scrolling).
   await page.evaluate(() => { document.getElementById('main').scrollTop = 0; });

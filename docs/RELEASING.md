@@ -41,14 +41,13 @@ git push origin main
 
 > 构建前请确认 `version.json` 的 `odeBaseline` 与 `installer/ode-baseline.json` 一致。更新官方基线时同时更新两份文件及官方安装包 SHA-256/大小。
 
-### 可选：在线更新源
+### 在线更新（v2.0.0 起默认启用）
 
-`release.mjs` 默认不绑定更新源（`updateFeedUrl` 为空），手动下载新版安装包覆盖安装即可。若要启用应用内自动更新：
-
-1. 把 `release/latest.json` 与对应 `ODEGameCenter-Setup-X.Y.Z.exe` 放到一个可直链访问的 HTTPS 位置（对象存储、静态站点、GitHub Pages 等）；`latest.json` 的 `setupUrl` 指向安装包（相对 `latest.json` 地址的路径或完整 URL 均可）。
-2. 构建时写入更新源：`node release.mjs --bump patch --feed-url "https://你的域名/ode-game-center/latest.json" --notes "..."`；或者在已安装目录的 `runtime\update-config.json` 写入 `{ "feedUrl": "...", "autoCheck": true }`。
-3. 应用约在启动 6 秒后检查更新：比较版本 → 下载 Setup → 校验大小和 SHA-256 → 安装器 `/S` 静默覆盖 → 自动重启。校验失败会中止。
-4. GitHub Releases 的资产下载地址带版本号，不适合直接作为相对 `latest.json` 的 `setupUrl`；启用自动更新时请使用固定的 HTTPS 静态托管或把 `setupUrl` 写成具体版本的完整 URL。
+- `version.json` 的 `updateFeedUrl` 默认是 `https://github.com/eamonwu68/ode-game-center/releases/latest/download/latest.json`。`release.mjs` 生成的 `latest.json` 中 `setupUrl` 是安装包文件名，会相对 `latest.json` 所在地址解析，因此在 GitHub Release 的 `latest/download/` 下可直接使用；每次发布必须把 `latest.json` 与 `ODEGameCenter-Setup-X.Y.Z.exe` 一起上传为资产（当前流程已包含）。
+- 应用启动约 6 秒后自动检查，设置页「检查更新」也可手动检查。**检查只读取清单并比较版本，不会自动下载**；发现新版本会弹出更新说明，用户点击「下载并安装」后才下载、校验大小与 SHA-256、静默运行安装器覆盖升级并退出应用。校验失败会删除临时包并显示错误。
+- 如需更换更新源（对象存储、静态站点等），有两种方式：构建时 `node release.mjs --bump patch --feed-url "https://你的域名/latest.json" --notes "..."`（写入 `version.json` 与 `app-version.js`）；或在已安装目录的 `runtime\update-config.json` 写入 `{ "feedUrl": "https://你的域名/latest.json", "autoCheck": true }`（`autoCheck:false` 只保留手动检查，`feedUrl:""` 可禁用）。
+- 自定义清单字段：`version`（SemVer）、`setupUrl`（相对文件名或完整 URL）、`sha256`（64 位十六进制）、`size`（字节）、`notes`（更新说明）、`releasedAt`。`setupUrl` 不可达、哈希/大小不符或清单缺字段时，更新会中止并显示错误。
+- 用户也可以不检查更新：直接收到新版 Setup 双击覆盖安装，账号与数据保留。
 
 ### 创建标签与 GitHub Release
 

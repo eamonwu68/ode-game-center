@@ -576,7 +576,7 @@ function renderDownloadsSide() {
     '</div>' +
     '<div class="side-card"><div class="side-links">' +
       '<button type="button" class="link-btn" data-action="refresh-downloads">' + icon('refresh', 14) + '刷新</button>' +
-      '<button type="button" class="link-btn" data-action="open-legacy-account">' + icon('external', 14) + '账号管理</button>' +
+      '<button type="button" class="link-btn" data-action="open-pan-accounts">' + icon('user', 14) + '网盘账号</button>' +
     '</div>' +
   '</aside>';
 }
@@ -720,6 +720,65 @@ function renderPackageRow(game, pkg) {
   '</div>';
 }
 
+function detailMediaItems(videos, gallery) {
+  const items = [];
+  (videos || []).forEach(function (video, i) { items.push({ kind: 'video', videoIndex: i, video: video }); });
+  (gallery || []).forEach(function (url, i) { items.push({ kind: 'image', imageIndex: i, url: url }); });
+  return items;
+}
+
+function normalizeDetailMediaIndex(raw, total) {
+  const n = Number(raw);
+  if (!total || !Number.isFinite(n) || n < 0 || n >= total) return 0;
+  return Math.floor(n);
+}
+
+/* v2.0: one media box with a main stage and a thumbnail strip; the description
+   section follows below it in the same main column. Videos come first. */
+function renderDetailMediaBox(videos, gallery, selectedIndex) {
+  const items = detailMediaItems(videos, gallery);
+  if (!items.length) return '';
+  const active = normalizeDetailMediaIndex(selectedIndex, items.length);
+  const current = items[active];
+  let stage = '';
+  if (current.kind === 'video') {
+    const video = current.video;
+    const hls = /\.m3u8(?:[?#]|$)/i.test(video.url);
+    stage = '<div class="media-video detail-media-video" data-video-index="' + current.videoIndex + '">' +
+      '<video class="detail-video" controls playsinline preload="none" poster="' + esc(video.cover) + '" data-video-index="' + current.videoIndex + '" data-gp-skip="1"' + (hls ? ' data-hls-src="' + esc(video.url) + '"' : ' src="' + esc(video.url) + '"') + '></video>' +
+      '<button type="button" class="video-play-btn" data-action="play-detail-video" data-index="' + current.videoIndex + '" aria-label="播放预告片">' + icon('play', 30) + '</button>' +
+    '</div>';
+  } else {
+    stage = '<button type="button" class="detail-media-image" data-action="open-lightbox" data-url="' + esc(current.url) + '" title="查看大图">' +
+      '<img src="' + esc(current.url) + '" alt="" decoding="async" draggable="false">' +
+      '<span class="detail-media-zoom">' + icon('search', 14) + '查看大图</span>' +
+    '</button>';
+  }
+  const nav = items.length > 1
+    ? '<button type="button" class="detail-media-nav prev" data-action="step-detail-media" data-delta="-1" aria-label="上一项">' + icon('chevron-left', 20) + '</button>' +
+      '<button type="button" class="detail-media-nav next" data-action="step-detail-media" data-delta="1" aria-label="下一项">' + icon('chevron-right', 20) + '</button>'
+    : '';
+  const thumbs = items.map(function (item, i) {
+    const activeCls = i === active ? ' active' : '';
+    if (item.kind === 'video') {
+      return '<button type="button" class="detail-media-thumb video' + activeCls + (item.video.cover ? '' : ' no-cover') + '" data-action="select-detail-media" data-index="' + i + '" aria-label="预告片 ' + (item.videoIndex + 1) + '" aria-pressed="' + (i === active ? 'true' : 'false') + '" title="预告片 ' + (item.videoIndex + 1) + '">' +
+        (item.video.cover ? '<img src="' + esc(item.video.cover) + '" alt="" decoding="async" draggable="false">' : '') +
+        '<span class="detail-media-badge">' + icon('play', 13) + '</span>' +
+      '</button>';
+    }
+    return '<button type="button" class="detail-media-thumb image' + activeCls + '" data-action="select-detail-media" data-index="' + i + '" aria-label="截图 ' + (item.imageIndex + 1) + '" aria-pressed="' + (i === active ? 'true' : 'false') + '" title="截图 ' + (item.imageIndex + 1) + '">' +
+      '<img src="' + esc(item.url) + '" alt="" decoding="async" draggable="false">' +
+    '</button>';
+  }).join('');
+  return '<section class="content-section media-section detail-media-section">' +
+    '<div class="detail-media-head"><h2>预告与画面</h2><span class="detail-media-count">' + items.length + ' 项</span></div>' +
+    '<div class="detail-media-frame">' +
+      '<div class="detail-media-stage">' + stage + nav + '</div>' +
+      '<div class="detail-media-thumbs" role="tablist" aria-label="预告片与截图">' + thumbs + '</div>' +
+    '</div>' +
+  '</section>';
+}
+
 function renderGameDetailPage() {
   const d = state.detail;
   if (d.mode === 'local') return renderLocalDetailPage();
@@ -794,21 +853,11 @@ function renderGameDetailPage() {
     '</section>' +
     '<div class="detail-body"><div class="detail-grid">' +
       '<div class="detail-main-col">' +
+        renderDetailMediaBox(videos, gallery, d.mediaIndex) +
         '<section class="content-section"><h2>关于这款游戏</h2>' +
           '<div class="prose">' + (shownDesc ? esc(shownDesc) : '<span style="color:var(--text-3)">暂无介绍。</span>') + '</div>' +
           (descLong ? '<div class="prose-more"><button type="button" class="link-btn" data-action="toggle-description">' + (d.expanded ? '收起' : '展开') + ' ' + icon('chevron-down', 14) + '</button></div>' : '') +
         '</section>' +
-        ((videos.length || gallery.length) ? '<section class="content-section media-section"><h2>预告与画面</h2><div class="media-gallery">' +
-          videos.map(function (video, i) {
-            const hls = /\.m3u8(?:[?#]|$)/i.test(video.url);
-            return '<div class="media-video" data-video-index="' + i + '">' +
-              '<video class="detail-video" controls playsinline preload="none" poster="' + esc(video.cover) + '" data-video-index="' + i + '" data-gp-skip="1"' + (hls ? ' data-hls-src="' + esc(video.url) + '"' : ' src="' + esc(video.url) + '"') + '></video>' +
-              '<button type="button" class="video-play-btn" data-action="play-detail-video" data-index="' + i + '" aria-label="播放预告片">' + icon('play', 30) + '</button>' +
-            '</div>';
-          }).join('') +
-          gallery.map(function (url, i) {
-            return '<button type="button" class="gallery-item media-image" data-action="open-lightbox" data-url="' + esc(url) + '"><img src="' + esc(url) + '" alt="" decoding="async" draggable="false"><span class="media-index">' + (i + 1) + '</span></button>';
-          }).join('') + '</div></section>' : '') +
       '</div>' +
       '<aside class="detail-side-col">' +
         '<section class="content-section install-packages-card" id="packages"><h2>安装包' + (packages.length ? ' <span class="count">' + packages.length + '</span>' : '') + '</h2>' +
@@ -926,13 +975,13 @@ function installProviderWarning(providers) {
   if (!providers.length) return '<div class="inline-alert warning">' + icon('alert', 16) + '<div>缺少可用下载地址。</div></div>';
   const types = providers.map(function (p) { return p.type; });
   if (types.indexOf('cloud') < 0 && types.indexOf('yidong') < 0 && types.indexOf('tianyi') >= 0) {
-    return '<div class="inline-alert warning">' + icon('alert', 16) + '<div>需要有效的天翼云账号会话。</div></div>';
+    return '<div class="inline-alert warning">' + icon('alert', 16) + '<div>需要有效的天翼云账号会话。 <button type="button" class="link-btn" data-action="open-pan-accounts">登录网盘账号</button></div></div>';
   }
   if (types.indexOf('tianyi') < 0 && !activePanAccount('yidong')) {
-    return '<div class="inline-alert warning">' + icon('alert', 16) + '<div>请先登录移动云盘。</div></div>';
+    return '<div class="inline-alert warning">' + icon('alert', 16) + '<div>请先登录移动云盘。 <button type="button" class="link-btn" data-action="open-pan-accounts">登录网盘账号</button></div></div>';
   }
   if (types.indexOf('cloud') < 0 && types.indexOf('yidong') < 0 && !activePanAccount('tianyi')) {
-    return '<div class="inline-alert warning">' + icon('alert', 16) + '<div>请先登录网盘账号。</div></div>';
+    return '<div class="inline-alert warning">' + icon('alert', 16) + '<div>请先登录网盘账号。 <button type="button" class="link-btn" data-action="open-pan-accounts">登录网盘账号</button></div></div>';
   }
   return '';
 }
@@ -965,7 +1014,7 @@ function renderInstallModalHtml(m) {
     }).join('');
     const tags = providers.map(providerTagHtml).join('') + (pkg.version && cleanInline(pkg.version) !== '默认版本' ? '<span class="provider-tag">' + esc(cleanInline(pkg.version)) + '</span>' : '');
     const errorHtml = m.error ? '<div class="inline-alert error">' + icon('alert', 16) + '<div>' + esc(m.error) +
-      (isLoginRelatedError(m.error) ? ' <button type="button" class="link-btn" data-action="open-legacy">打开 ODE 原版界面重新登录</button>' : '') + '</div></div>' : '';
+      (isLoginRelatedError(m.error) ? ' <button type="button" class="link-btn" data-action="open-pan-accounts">登录网盘账号</button>' : '') + '</div></div>' : '';
     body = '<div class="install-top">' +
         (img ? '<img class="install-art" src="' + esc(img) + '" data-fallback="' + esc(imageUrl(m.game.thumbnail_img) || imageUrl(m.game.appIco) || '') + '" alt="" draggable="false">' : '<div class="install-art"></div>') +
         '<div class="install-info"><h3>' + esc(parts.main) + (parts.sub ? '<span>' + esc(parts.sub) + '</span>' : '') + '</h3>' +
@@ -976,7 +1025,7 @@ function renderInstallModalHtml(m) {
         '</div>' +
       '</div>' +
         '<div class="field-group"><label class="field-label" for="install-path-input">位置</label>' +
-        '<div class="path-field"><input id="install-path-input" type="text" value="' + esc(m.installPath) + '" spellcheck="false" autocomplete="off" placeholder="E:\\EpicGames">' +
+        '<div class="path-field"><input id="install-path-input" type="text" value="' + esc(m.installPath) + '" spellcheck="false" autocomplete="off" placeholder="例如 D:\\Games">' +
           '<button type="button" class="btn btn-secondary btn-small" data-action="browse-install-path"' + (m.busy ? ' disabled' : '') + '>' + icon('folder', 14) + '浏览</button></div>' +
         '<div class="field-hint" title="缓存：' + esc(m.downloadPath || state.prefs.downloadPath) + '">不支持中文路径</div>' +
       '</div>' +
@@ -998,6 +1047,107 @@ function renderInstallModalHtml(m) {
       '<button type="button" class="icon-btn" data-action="close-modal"' + (m.busy ? ' disabled' : '') + ' title="关闭">' + icon('close', 18) + '</button></div>' +
     '<div class="modal-body">' + body + '</div>' +
     '<div class="modal-foot">' + footer + '</div>' +
+  '</div></div>';
+}
+
+function renderPanAccountListHtml(compact) {
+  const accounts = Array.isArray(state.panUsers) ? state.panUsers : [];
+  if (!accounts.length) {
+    return '<div class="pan-accounts-empty">' + icon('cloud', 16) + '<span>' + (state.panUsersLoaded ? '还没有登录网盘账号。' : '正在读取网盘账号…') + '</span></div>';
+  }
+  return '<div class="pan-account-list' + (compact ? ' compact' : '') + '">' + accounts.map(function (acc) {
+    const key = String(acc && acc.panCategory || '').toLowerCase();
+    const label = panProviderLabel(key);
+    const name = cleanInline(acc && acc.UserName) || '未命名账号';
+    const broken = !!(acc && acc.erron);
+    return '<div class="pan-account-row' + (broken ? ' broken' : '') + '">' +
+      '<span class="pan-account-avatar fallback">' + icon('cloud', 16) + '</span>' +
+      '<div class="pan-account-main"><b title="' + esc(name) + '">' + esc(name) + '</b><small>' + esc(label) + (broken ? ' · ' + esc(cleanInline(acc.erron)) : '') + '</small></div>' +
+      (broken ? '<span class="pan-account-badge bad">已失效</span>' : '<span class="pan-account-badge ok">可用</span>') +
+    '</div>';
+  }).join('') + '</div>';
+}
+
+function renderPanAccountsModalHtml(m) {
+  const providers = PAN_LOGIN_PROVIDERS.map(function (p) {
+    return '<button type="button" class="pan-provider' + (p.recommended ? ' recommended' : '') + '" data-action="pan-login" data-provider="' + esc(p.key) + '">' +
+      '<span class="pan-provider-icon">' + icon('cloud', 18) + '</span>' +
+      '<span class="pan-provider-text"><b>' + esc(p.label) + '</b><small>' + (p.recommended ? '用于安装游戏' : '打开登录窗口') + '</small></span>' +
+      (p.recommended ? '<span class="pan-provider-star">推荐</span>' : '') +
+    '</button>';
+  }).join('');
+  return '<div class="modal-layer" data-overlay="pan-accounts"><div class="modal pan-accounts-modal" role="dialog" aria-modal="true" aria-label="网盘账号">' +
+    '<div class="modal-head"><div><h2>网盘账号</h2></div>' +
+      '<button type="button" class="icon-btn" data-action="close-modal" title="关闭">' + icon('close', 18) + '</button></div>' +
+    '<div class="modal-body">' +
+      '<div class="pan-section-title"><b>已登录账号</b><button type="button" class="link-btn" data-action="refresh-pan-users">' + icon('refresh', 13) + '刷新</button></div>' +
+      renderPanAccountListHtml(false) +
+      (m.error ? '<div class="inline-alert error" style="margin-top:10px">' + icon('alert', 16) + '<div>' + esc(m.error) + '</div></div>' : '') +
+      (m.pending ? '<div class="inline-alert info" style="margin-top:10px">' + icon('user', 16) + '<div>已打开 <b>' + esc(m.pending) + '</b> 登录窗口，请在该窗口完成登录；成功后这里会自动刷新。</div></div>' : '') +
+      '<div class="pan-section-title" style="margin-top:18px"><b>登录新账号</b><span class="field-hint" style="margin:0">登录窗口由 ODE 直接打开</span></div>' +
+      '<div class="pan-provider-grid">' + providers + '</div>' +
+      '<div class="field-hint" style="margin-top:12px">游戏安装使用移动云盘或天翼云盘；凭据只保存在本机，不会上传。登录后无需返回原版界面。</div>' +
+    '</div>' +
+    '<div class="modal-foot"><div class="foot-note">登录窗口会自动抓取登录凭证，完成后账号出现在上方。</div>' +
+      '<div class="actions"><button type="button" class="btn btn-primary" data-action="close-modal">完成</button></div></div>' +
+  '</div></div>';
+}
+
+function renderPathsModalHtml(m) {
+  const d = m.draft || {};
+  const rec = m.recommended || state.prefs.recommended || {};
+  const differs = !!(rec.installPath && rec.installPath !== d.installPath);
+  return '<div class="modal-layer" data-overlay="paths"><div class="modal paths-modal" role="dialog" aria-modal="true" aria-label="选择游戏存放位置">' +
+    '<div class="modal-head"><div><h2>选择游戏存放位置</h2></div>' +
+      '<button type="button" class="icon-btn" data-action="close-modal" title="关闭">' + icon('close', 18) + '</button></div>' +
+    '<div class="modal-body">' +
+      '<div class="onboarding-steps" style="margin-bottom:16px"><div class="onboarding-step"><b><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS.drive + '</svg></b><div><h4>已根据你的电脑自动选择位置</h4><p>可以直接使用，也可以改成其他磁盘位置；之后可在「设置 → 位置」中修改。</p></div></div></div>' +
+      '<div class="settings-field"><label class="field-label" for="paths-install-path">游戏安装目录</label>' +
+        '<div class="path-field"><input id="paths-install-path" type="text" value="' + esc(d.installPath || '') + '" spellcheck="false" autocomplete="off">' +
+          '<button type="button" class="btn btn-secondary btn-small" data-action="browse-paths-install">' + icon('folder', 14) + '浏览</button></div>' +
+        '<div class="field-hint">游戏本体安装到这里；不支持中文路径。</div></div>' +
+      '<div class="settings-field"><label class="field-label" for="paths-download-path">下载缓存目录</label>' +
+        '<div class="path-field"><input id="paths-download-path" type="text" value="' + esc(d.downloadPath || '') + '" spellcheck="false" autocomplete="off">' +
+          '<button type="button" class="btn btn-secondary btn-small" data-action="browse-paths-download">' + icon('folder', 14) + '浏览</button></div>' +
+        '<div class="field-hint">下载安装包时的缓存位置，安装完成后可以清理。</div></div>' +
+      (differs ? '<div class="inline-alert info" style="margin-top:14px">' + icon('info', 16) + '<div>检测到的推荐位置：<b>' + esc(rec.installPath) + '</b> <button type="button" class="link-btn" data-action="use-recommended-paths">使用推荐</button></div></div>' : '') +
+      (m.error ? '<div class="inline-alert error" style="margin-top:12px">' + icon('alert', 16) + '<div>' + esc(m.error) + '</div></div>' : '') +
+    '</div>' +
+    '<div class="modal-foot"><div class="foot-note">保存后即可开始选择游戏。</div>' +
+      '<div class="actions"><button type="button" class="btn btn-secondary" data-action="use-recommended-paths">使用推荐位置</button>' +
+      '<button type="button" class="btn btn-primary" data-action="save-paths">' + icon('check', 15) + '保存并继续</button></div></div>' +
+  '</div></div>';
+}
+
+function renderUpdateModalHtml(m) {
+  const s = window.UpdateCenter ? window.UpdateCenter.getState() : null;
+  if (!s || !s.available) return '';
+  const a = s.available;
+  const busy = s.status === 'downloading' || s.status === 'installing';
+  const failed = s.status === 'error';
+  const pct = s.total > 0 ? Math.max(0, Math.min(100, Math.round((s.downloaded / s.total) * 100))) : 0;
+  const notes = cleanBlock(a.notes || '');
+  const isGithub = /github\.com/i.test(String(s.feedUrl || ''));
+  const releaseUrl = isGithub ? 'https://github.com/eamonwu68/ode-game-center/releases/tag/v' + encodeURIComponent(a.version) : '';
+  return '<div class="modal-layer" data-overlay="update"><div class="modal update-modal" role="dialog" aria-modal="true" aria-label="发现新版本">' +
+    '<div class="modal-head"><div><h2>发现新版本</h2></div>' +
+      '<button type="button" class="icon-btn" data-action="close-modal"' + (busy ? ' disabled' : '') + ' title="关闭">' + icon('close', 18) + '</button></div>' +
+    '<div class="modal-body">' +
+      '<div class="update-versions"><div><small>当前版本</small><b>v' + esc(s.current.version) + '</b></div>' +
+        '<span class="update-arrow">' + icon('arrow-right', 18) + '</span>' +
+        '<div class="update-new"><small>新版本</small><b>v' + esc(a.version) + '</b></div></div>' +
+      (notes ? '<div class="update-notes"><h3>更新内容</h3><div class="prose">' + esc(notes) + '</div></div>' : '') +
+      '<div class="update-status">' + esc(window.UpdateCenter.statusText()) + '</div>' +
+      (busy ? '<div class="update-progress"><span style="width:' + (s.status === 'installing' ? 100 : pct).toFixed(1) + '%"></span></div>' : '') +
+      (failed ? '<div class="inline-alert error">' + icon('alert', 16) + '<div>' + esc(s.lastError || '更新失败') + '</div></div>' : '') +
+      '<div class="field-hint">安装包会从 GitHub Releases 下载并校验 SHA-256，随后静默覆盖升级；账号、游戏库与存档不会被清除。</div>' +
+    '</div>' +
+    '<div class="modal-foot">' +
+      '<div class="foot-note">' + (releaseUrl ? '<button type="button" class="link-btn" data-action="open-external" data-url="' + esc(releaseUrl) + '">' + icon('external', 13) + '查看发布页</button>' : '') + '</div>' +
+      '<div class="actions"><button type="button" class="btn btn-secondary" data-action="close-modal"' + (busy ? ' disabled' : '') + '>' + (busy ? '更新中…' : '稍后') + '</button>' +
+        '<button type="button" class="btn btn-primary" data-action="install-update"' + (busy ? ' disabled' : '') + '>' +
+          (busy ? '<span class="spin" style="width:14px;height:14px"></span> ' + (s.status === 'installing' ? '正在安装…' : '正在下载…') : icon('download', 15) + (failed ? '重试下载' : '下载并安装')) +
+        '</button></div></div>' +
   '</div></div>';
 }
 
@@ -1029,12 +1179,22 @@ function renderSettingsModalHtml(m) {
           '<div class="path-field"><input id="settings-install-path" type="text" value="' + esc(d.installPath || '') + '" spellcheck="false">' +
             '<button type="button" class="btn btn-secondary btn-small" data-action="browse-settings-install">' + icon('folder', 14) + '浏览</button></div>' +
           '<div class="field-hint">不支持中文路径</div></div>' +
+        '<div class="field-hint" style="margin-top:6px">自动检测到的推荐位置：' + esc((state.prefs.recommended || {}).installPath || '—') +
+          ' <button type="button" class="link-btn" data-action="settings-recommended-paths">使用推荐</button></div>' +
         '<div class="install-options" style="margin-top:9px">' +
           '<label class="toggle-row"><div><b>桌面快捷方式</b></div>' +
             '<input id="settings-opt-shortcut" type="checkbox"' + (d.createShortcut ? ' checked' : '') + '><span class="switch"></span></label>' +
           '<label class="toggle-row"><div><b>安装后删除安装包</b></div>' +
             '<input id="settings-opt-remove" type="checkbox"' + (d.removeInstaller ? ' checked' : '') + '><span class="switch"></span></label>' +
         '</div>' +
+      '</div>' +
+      '<div class="settings-group"><h3>网盘账号</h3>' +
+        renderPanAccountListHtml(true) +
+        '<div class="settings-actions" style="margin-top:10px">' +
+          '<button type="button" class="btn btn-secondary btn-small" data-action="open-pan-accounts">' + icon('user', 14) + '登录 / 管理网盘账号</button>' +
+          '<button type="button" class="btn btn-secondary btn-small" data-action="refresh-pan-users">' + icon('refresh', 14) + '刷新</button>' +
+        '</div>' +
+        '<div class="field-hint">登录窗口由 ODE 直接打开，凭据仅保存在本机。安装游戏使用移动云盘或天翼云盘。</div>' +
       '</div>' +
       '<div class="settings-group"><h3>状态</h3><div class="status-grid">' +
         tiles.map(function (t) {
@@ -1065,7 +1225,7 @@ function renderSettingsModalHtml(m) {
         '<div class="settings-about"><b>ODE Game Center</b> <span class="version-build">ODE ' + esc(getClientVersion()) + '</span></div>' +
         '<div class="settings-actions" style="margin-top:14px">' +
           '<button type="button" class="btn btn-secondary btn-small" data-action="open-legacy">' + icon('external', 14) + '打开原版</button>' +
-          '<button type="button" class="btn btn-secondary btn-small" data-action="open-legacy-account">' + icon('user', 14) + '账号管理</button>' +
+          '<button type="button" class="btn btn-secondary btn-small" data-action="open-pan-accounts">' + icon('user', 14) + '网盘账号</button>' +
         '</div>' +
       '</div>' +
       (m.error ? '<div class="inline-alert error">' + icon('alert', 16) + '<div>' + esc(m.error) + '</div></div>' : '') +
@@ -1082,14 +1242,14 @@ function renderOnboardingModalHtml(m) {
       '<button type="button" class="icon-btn" data-action="onboarding-skip" title="关闭">' + icon('close', 18) + '</button></div>' +
     '<div class="modal-body">' +
       '<div class="onboarding-steps">' +
-        '<div class="onboarding-step"><b>1</b><div><h4>打开账号管理</h4><p>进入 ODE 原版账号管理。</p></div></div>' +
-        '<div class="onboarding-step"><b>2</b><div><h4>登录</h4><p>使用自己的移动云盘或天翼云盘账号；凭据仅保存在本机。</p></div></div>' +
-        '<div class="onboarding-step"><b>3</b><div><h4>返回</h4><p>登录后返回，即可安装和游玩。</p></div></div>' +
+        '<div class="onboarding-step"><b>1</b><div><h4>选择网盘</h4><p>点击「登录网盘账号」，选择移动云盘或天翼云盘；也支持夸克、百度等其他网盘。</p></div></div>' +
+        '<div class="onboarding-step"><b>2</b><div><h4>在弹出窗口登录</h4><p>登录窗口会直接打开，完成登录后凭证自动保存，只存在本机。</p></div></div>' +
+        '<div class="onboarding-step"><b>3</b><div><h4>开始使用</h4><p>账号保存成功后即可安装和游玩，不再需要回到原版界面。</p></div></div>' +
       '</div>' +
     '</div>' +
     '<div class="modal-foot"><div class="foot-note"></div>' +
       '<div class="actions"><button type="button" class="btn btn-secondary" data-action="onboarding-skip">稍后</button>' +
-      '<button type="button" class="btn btn-primary" id="onboarding-login-btn" data-action="onboarding-login">' + icon('user', 15) + '登录网盘</button></div></div>' +
+      '<button type="button" class="btn btn-primary" id="onboarding-login-btn" data-action="onboarding-login">' + icon('user', 15) + '登录网盘账号</button></div></div>' +
   '</div></div>';
 }
 
@@ -1346,6 +1506,9 @@ function renderModal() {
   if (state.modal.type === 'install') root.innerHTML = renderInstallModalHtml(state.modal);
   else if (state.modal.type === 'settings') root.innerHTML = renderSettingsModalHtml(state.modal);
   else if (state.modal.type === 'onboarding') root.innerHTML = renderOnboardingModalHtml(state.modal);
+  else if (state.modal.type === 'paths') root.innerHTML = renderPathsModalHtml(state.modal);
+  else if (state.modal.type === 'pan-accounts') root.innerHTML = renderPanAccountsModalHtml(state.modal);
+  else if (state.modal.type === 'update') root.innerHTML = renderUpdateModalHtml(state.modal);
   else if (state.modal.type === 'uninstall') root.innerHTML = renderUninstallModalHtml(state.modal);
   else if (state.modal.type === 'library-health') root.innerHTML = renderLibraryHealthModalHtml(state.modal);
   else if (state.modal.type === 'repair-local') root.innerHTML = renderRepairLocalModalHtml(state.modal);

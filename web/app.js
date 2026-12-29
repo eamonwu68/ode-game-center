@@ -455,6 +455,42 @@
     start();
   }
 
+  function detailMediaList() {
+    if (!state.detail || state.detail.mode !== 'online') return [];
+    return detailMediaItems(detailVideoItems(state.detail.detail || {}, state.detail.game), detailGallery(state.detail.detail || {}, state.detail.game));
+  }
+
+  function scrollDetailThumbIntoView() {
+    const strip = document.querySelector('.detail-media-thumbs');
+    if (!strip) return;
+    const active = strip.querySelector('.detail-media-thumb.active');
+    if (!active) return;
+    const sr = strip.getBoundingClientRect();
+    const ar = active.getBoundingClientRect();
+    if (ar.left < sr.left || ar.right > sr.right) {
+      strip.scrollLeft += (ar.left + ar.width / 2) - (sr.left + sr.width / 2);
+    }
+  }
+
+  function selectDetailMedia(index) {
+    if (!state.detail || state.detail.mode !== 'online') return;
+    const items = detailMediaList();
+    if (!items.length) return;
+    state.detail.mediaIndex = normalizeDetailMediaIndex(index, items.length);
+    renderMain({ keepScroll: true });
+    setTimeout(scrollDetailThumbIntoView, 0);
+    const item = items[state.detail.mediaIndex];
+    if (item && item.kind === 'video') setTimeout(function () { activateDetailVideo(item.videoIndex); }, 30);
+  }
+
+  function stepDetailMedia(delta) {
+    const items = detailMediaList();
+    if (items.length < 2) return;
+    const current = normalizeDetailMediaIndex(state.detail.mediaIndex, items.length);
+    const dir = Number(delta) < 0 ? -1 : 1;
+    selectDetailMedia((current + dir + items.length) % items.length);
+  }
+
   function selectLibraryHero(index) {
     const items = orderedLibraryItems();
     if (!items.length) return;
@@ -481,6 +517,7 @@
   let appWindowRef = null;
   let windowStateBound = false;
   let borderlessSnapshot = null;
+  let launchFullscreenPending = false;
 
   function getAppWindow() {
     if (appWindowRef && !appWindowRef.isDestroyed()) return appWindowRef;
@@ -588,6 +625,34 @@
     const want = typeof force === 'boolean' ? force : !state.windowFullScreen;
     if (want === !!state.windowFullScreen) return true;
     return want ? enterBorderlessFullscreen(win) : exitBorderlessFullscreen(win);
+  }
+
+  /* ---------- launcher / Moonlight --fullscreen startup ---------- */
+  function launchArgRequestsFullscreen() {
+    try {
+      // The renderer's own process.argv does not contain the app's switches, but
+      // Electron's remote module exposes the main-process argv (verified).
+      const argv = remote && remote.process && Array.isArray(remote.process.argv)
+        ? remote.process.argv
+        : ((typeof process !== 'undefined' && Array.isArray(process.argv)) ? process.argv : []);
+      return argv.indexOf('--fullscreen') >= 0;
+    } catch (e) { return false; }
+  }
+
+  // Enters the existing tested borderless fullscreen path and keeps its state
+  // (bounds snapshot, topbar "窗口" button, gamepad hints) in sync. Called once
+  // at startup when launched with --fullscreen, or when another instance is
+  // started with --fullscreen while this one is already running.
+  function applyLaunchFullscreen() {
+    if (!state.booted || !getAppWindow()) { launchFullscreenPending = true; return; }
+    launchFullscreenPending = false;
+    const win = getAppWindow();
+    if (state.windowFullScreen) {
+      try { if (typeof win.isMinimized === 'function' && win.isMinimized()) win.restore(); win.show(); win.focus(); } catch (e0) { /* optional */ }
+      return;
+    }
+    try { if (typeof win.isMinimized === 'function' && win.isMinimized()) win.restore(); win.show(); win.focus(); } catch (e1) { /* optional */ }
+    toggleFullScreen(true);
   }
 
   /* ---------- routing ---------- */
@@ -904,7 +969,7 @@
     const existing = findGame(id) || null;
     state.detail = {
       mode: 'online', id: String(id), loading: true, error: '', game: existing, detail: null,
-      packages: [], allPackages: [], omitted: 0, expanded: false, localId: null, local: null,
+      packages: [], allPackages: [], omitted: 0, expanded: false, mediaIndex: 0, localId: null, local: null,
       token: token, origin: origin || 'store'
     };
     renderMain({ resetScroll: true });
@@ -1397,7 +1462,7 @@
     const local = findLocalById(localId);
     state.detail = {
       mode: 'local', localId: String(localId), local: local, loading: false, error: '', token: ++state.detail.token, origin: 'library',
-      game: null, detail: null, packages: [], allPackages: [], omitted: 0
+      game: null, detail: null, packages: [], allPackages: [], omitted: 0, mediaIndex: 0
     };
     renderMain({ resetScroll: true });
     if (local) resolveLocalMatch(local);
@@ -1779,11 +1844,11 @@
     }
     const accounts = { yidong: activePanAccount('yidong'), tianyi: activePanAccount('tianyi') };
     if (!accounts.yidong && !accounts.tianyi) {
-      throw new Error('ODE 中没有已登录的网盘账号。请打开 ODE 原版界面登录网盘后再安装。');
+      throw new Error('ODE 中没有已登录的网盘账号。请在「设置 → 网盘账号」登录后再安装。');
     }
     const resolved = await resolveInstallSource(pkg, accounts);
-    if (resolved.kind === 'yidong' && !accounts.yidong) throw new Error('未检测到可用的移动云盘账号，请先在 ODE 原版界面登录移动云盘。');
-    if (resolved.kind === 'tianyi' && !accounts.tianyi) throw new Error('未检测到可用的天翼云盘账号，请先在 ODE 原版界面登录天翼云盘。');
+    if (resolved.kind === 'yidong' && !accounts.yidong) throw new Error('未检测到可用的移动云盘账号，请先在「设置 → 网盘账号」登录移动云盘。');
+    if (resolved.kind === 'tianyi' && !accounts.tianyi) throw new Error('未检测到可用的天翼云盘账号，请先在「设置 → 网盘账号」登录天翼云盘。');
     const installPath = validateInstallPath(options.installPath);
     const downloadPath = validateGenericPath(options.downloadPath, '下载缓存目录');
     const taskData = {
@@ -1835,7 +1900,7 @@
       }, 220);
     });
     if (outcome.alert) throw new Error(outcome.alert);
-    if (!outcome.task) throw new Error('ODE 没有创建下载任务。请确认对应网盘账号仍然有效，或打开 ODE 原版界面查看提示。');
+    if (!outcome.task) throw new Error('ODE 没有创建下载任务。请确认对应网盘账号仍然有效，或在「设置 → 网盘账号」重新登录后重试。');
     return outcome.task;
   }
 
@@ -1879,7 +1944,7 @@
       if (state.modal === m) {
         m.busy = false;
         let msg = humanError(err);
-        if (isLoginRelatedError(msg) && msg.indexOf('重新登录') < 0) msg += ' 请打开 ODE 原版界面重新登录该网盘账号后重试。';
+        if (isLoginRelatedError(msg) && msg.indexOf('重新登录') < 0) msg += ' 请在「设置 → 网盘账号」重新登录该网盘账号后重试。';
         m.error = msg;
         renderModal();
       }
@@ -1889,13 +1954,23 @@
   function closeModal() {
     if (state.modal && state.modal.type === 'install' && state.modal.busy) return;
     if (state.modal && state.modal.type === 'uninstall' && state.modal.step === 'progress') return;
+    if (state.modal && state.modal.type === 'update' && window.UpdateCenter) {
+      const us = UpdateCenter.getState();
+      if (us.status === 'downloading' || us.status === 'installing') return;
+    }
     const finishedUninstall = !!(state.modal && state.modal.type === 'uninstall' && state.modal.step === 'success');
+    const closedPaths = !!(state.modal && state.modal.type === 'paths');
     if (state.modal && state.modal.type === 'onboarding') {
       markOnboardingSeen();
     }
     state.modal = null;
     renderModal();
     updateDock();
+    if (closedPaths) {
+      state.prefs.pathPrompt = false;
+      savePrefs();
+      setTimeout(maybeShowOnboarding, 220);
+    }
     if (finishedUninstall) {
       refreshAppStore();
       navigate('/library');
@@ -1981,6 +2056,97 @@
   }
 
   /* ---------- settings ---------- */
+  function openPathsModal() {
+    state.modal = {
+      type: 'paths',
+      draft: { installPath: state.prefs.installPath, downloadPath: state.prefs.downloadPath },
+      recommended: Object.assign({}, state.prefs.recommended || {}),
+      error: ''
+    };
+    renderModal();
+  }
+
+  function maybeShowPathPrompt() {
+    if (!state.prefs.pathPrompt || state.modal) return;
+    openPathsModal();
+  }
+
+  function useRecommendedPaths() {
+    const m = state.modal;
+    if (!m || (m.type !== 'paths' && m.type !== 'settings')) return;
+    const rec = m.type === 'paths' ? (m.recommended || state.prefs.recommended) : state.prefs.recommended;
+    if (!rec || !rec.installPath) return;
+    m.draft.installPath = rec.installPath;
+    m.draft.downloadPath = rec.downloadPath || rec.installPath;
+    m.error = '';
+    renderModal();
+  }
+
+  async function choosePathsDir(kind) {
+    const m = state.modal;
+    if (!m || m.type !== 'paths') return;
+    const current = kind === 'download' ? m.draft.downloadPath : m.draft.installPath;
+    const picked = await pickDirectory(current, kind === 'download' ? '选择下载缓存目录' : '选择游戏安装目录');
+    if (!state.modal || state.modal.type !== 'paths') return;
+    if (picked) {
+      if (kind === 'download') state.modal.draft.downloadPath = picked;
+      else state.modal.draft.installPath = picked;
+      state.modal.error = '';
+      renderModal();
+    }
+  }
+
+  function savePathsModal() {
+    const m = state.modal;
+    if (!m || m.type !== 'paths') return;
+    try {
+      const installPath = validateInstallPath(m.draft.installPath);
+      const downloadPath = validateGenericPath(m.draft.downloadPath || installPath, '下载缓存目录');
+      state.prefs.installPath = installPath;
+      state.prefs.downloadPath = downloadPath;
+      state.prefs.pathPrompt = false;
+      state.prefs.pathSource = 'user';
+      savePrefs();
+      state.modal = null;
+      renderModal();
+      showToast('已保存游戏存放位置，可在「设置 → 位置」中修改。', 'success', 3000);
+      setTimeout(maybeShowOnboarding, 220);
+    } catch (err) {
+      m.error = humanError(err);
+      renderModal();
+    }
+  }
+
+  function openPanAccountsModal() {
+    state.modal = { type: 'pan-accounts', error: '', pending: state.panLoginPendingLabel || '' };
+    renderModal();
+    ipc.send('task', { type: 'getPanUserList' });
+  }
+
+  function refreshPanUsers() {
+    ipc.send('task', { type: 'getPanUserList' });
+    showToast('正在刷新网盘账号…', 'info', 1600);
+  }
+
+  function startPanLogin(providerKey) {
+    const info = panProviderInfo(providerKey);
+    if (!info) { showToast('不支持的网盘类型', 'error', 2400); return; }
+    try {
+      ipc.send('task', { type: info.task });
+    } catch (e) {
+      showToast('无法打开登录窗口：' + humanError(e), 'error', 3600);
+      return;
+    }
+    state.panLoginPending = info.key;
+    state.panLoginPendingLabel = info.label;
+    if (state.modal && state.modal.type === 'pan-accounts') {
+      state.modal.pending = info.label;
+      state.modal.error = '';
+      renderModal();
+    }
+    showToast('已打开' + info.label + '登录窗口，请在该窗口完成登录。', 'info', 4400);
+  }
+
   function openSettingsModal() {
     state.modal = {
       type: 'settings',
@@ -2035,6 +2201,7 @@
 
   function maybeShowOnboarding() {
     if (state.modal || !state.panUsersLoaded) return;
+    if (state.prefs.pathPrompt) return;
     if (onboardingSeen()) return;
     if (activePanAccount('yidong') || activePanAccount('tianyi')) {
       markOnboardingSeen();
@@ -2061,11 +2228,21 @@
   }
 
   let lastUpdateToastKey = '';
+  let updatePromptedVersion = '';
+
+  function installUpdate() {
+    if (!window.UpdateCenter) return;
+    UpdateCenter.installAvailable();
+  }
+
+  /* v2.0: a check only reports. Installing is always an explicit click in the
+     update modal, so the startup auto-check can never install silently. */
   function onUpdateState(event) {
     const s = event && event.detail ? event.detail : null;
     if (!s) return;
     const hint = document.getElementById('settings-update-hint');
     if (hint && window.UpdateCenter) hint.textContent = UpdateCenter.statusText();
+    if (state.modal && state.modal.type === 'update' && s.available) renderModal();
     const key = s.status + '|' + (s.available && s.available.version || '') + '|' + (s.manual ? 'manual' : 'auto');
     if (key === lastUpdateToastKey) return;
     lastUpdateToastKey = key;
@@ -2075,12 +2252,23 @@
       if (s.manual) showToast('正在检查更新…', 'info', 1800);
     } else if (s.status === 'up-to-date') {
       if (s.manual) showToast('已是最新版本 v' + s.current.version, 'success', 2600);
-    } else if (s.status === 'available' || s.status === 'downloading') {
-      if (s.status === 'available' || !s.manual) showToast('发现 v' + s.available.version + '，正在下载并安装…', 'success', 3800);
+    } else if (s.status === 'available') {
+      if (!s.available) return;
+      const canOpen = !state.modal || state.modal.type === 'settings' || state.modal.type === 'update';
+      if (canOpen && (s.manual || updatePromptedVersion !== s.available.version)) {
+        updatePromptedVersion = s.available.version;
+        state.modal = { type: 'update' };
+        renderModal();
+      } else if (!canOpen) {
+        showToast('发现新版本 v' + s.available.version + '，可在「设置 → 版本」中检查更新。', 'info', 5000);
+      }
+    } else if (s.status === 'downloading') {
+      /* progress is shown inside the update modal */
     } else if (s.status === 'installing') {
       showToast('正在安装 v' + s.available.version + '，即将重启…', 'success', 4200);
     } else if (s.status === 'error') {
-      if (s.manual) showToast('检查更新失败：' + (s.lastError || '未知错误'), 'error', 6200);
+      const inUpdateModal = !!(state.modal && state.modal.type === 'update' && s.available);
+      if (s.manual || !inUpdateModal) showToast('更新失败：' + (s.lastError || '未知错误'), 'error', 6200);
     }
   }
 
@@ -2234,6 +2422,8 @@
     else if (action === 'toggle-description') { state.detail.expanded = !state.detail.expanded; renderMain({ keepScroll: true }); }
     else if (action === 'scroll-packages') { const target = document.getElementById('packages'); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (action === 'play-detail-video') activateDetailVideo(actionEl.getAttribute('data-index'));
+    else if (action === 'select-detail-media') selectDetailMedia(Number(actionEl.getAttribute('data-index')));
+    else if (action === 'step-detail-media') stepDetailMedia(Number(actionEl.getAttribute('data-delta')));
     else if (action === 'open-external') {
       const targetUrl = safeExternalUrl(actionEl.getAttribute('data-url'));
       if (!targetUrl) { showToast('链接无效', 'error', 2400); return; }
@@ -2268,6 +2458,14 @@
     else if (action === 'refresh-downloads') refreshDownloads();
     else if (action === 'open-download-dir') openDownloadDir();
     else if (action === 'open-settings') openSettingsModal();
+    else if (action === 'save-paths') savePathsModal();
+    else if (action === 'browse-paths-install') choosePathsDir('install');
+    else if (action === 'browse-paths-download') choosePathsDir('download');
+    else if (action === 'use-recommended-paths') useRecommendedPaths();
+    else if (action === 'settings-recommended-paths') useRecommendedPaths();
+    else if (action === 'open-pan-accounts') openPanAccountsModal();
+    else if (action === 'refresh-pan-users') refreshPanUsers();
+    else if (action === 'pan-login') startPanLogin(actionEl.getAttribute('data-provider'));
     else if (action === 'open-gamepad-help') { if (window.GamepadUI) window.GamepadUI.openHelp(); }
     else if (action === 'close-modal') closeModal();
     else if (action === 'browse-install-path') browseInstallPath();
@@ -2276,13 +2474,14 @@
     else if (action === 'browse-settings-install') chooseSettingsDir('install');
     else if (action === 'save-settings') saveSettingsModal();
     else if (action === 'open-legacy') openLegacy('/appList?topics=5&cat=5');
-    else if (action === 'open-legacy-account') openLegacy('/panUser');
+    else if (action === 'open-legacy-account') openPanAccountsModal();
     else if (action === 'onboarding-login') {
       markOnboardingSeen();
-      openLegacy('/panUser');
+      openPanAccountsModal();
     }
     else if (action === 'onboarding-skip') closeModal();
     else if (action === 'check-updates') { if (window.UpdateCenter) UpdateCenter.checkNow(); }
+    else if (action === 'install-update') installUpdate();
     else if (action === 'clear-search') {
       const input = document.getElementById('global-search');
       if (state.view === 'library') {
@@ -2335,6 +2534,10 @@
       if (count) count.textContent = String(String(target.value || '').length);
     } else if (target.id === 'install-path-input' && state.modal && state.modal.type === 'install') {
       state.modal.installPath = target.value;
+    } else if (target.id === 'paths-install-path' && state.modal && state.modal.type === 'paths') {
+      state.modal.draft.installPath = target.value;
+    } else if (target.id === 'paths-download-path' && state.modal && state.modal.type === 'paths') {
+      state.modal.draft.downloadPath = target.value;
     } else if (target.id === 'settings-install-path' && state.modal && state.modal.type === 'settings') {
       state.modal.draft.installPath = target.value;
     } else if (target.id === 'settings-download-path' && state.modal && state.modal.type === 'settings') {
@@ -2497,6 +2700,7 @@
       updateTopbarView();
       updateCardStates();
       if (state.view === 'downloads' && !state.modal) renderMain({ keepScroll: true });
+      if (state.modal && (state.modal.type === 'pan-accounts' || state.modal.type === 'settings')) renderModal();
       setTimeout(maybeShowOnboarding, 650);
     });
     ipc.on('appStoreList', function (_event, data) {
@@ -2516,10 +2720,11 @@
       updateDock();
       if (pendingHomeWait) {
         pendingHomeWait = false;
-        const bootApp = document.getElementById('app');
-        if (bootApp) bootApp.classList.remove('booting');
-        handleRouteChange();
-        return;
+      const bootApp = document.getElementById('app');
+      if (bootApp) bootApp.classList.remove('booting');
+      handleRouteChange();
+      setTimeout(maybeShowPathPrompt, 0);
+      return;
       }
       if (state.view === 'library') {
         const active = document.activeElement;
@@ -2538,11 +2743,27 @@
     ipc.on('downlist', function (_event, payload) {
       handleDownlistPayload(payload);
     });
+    ipc.on('ode-launch-fullscreen', function () {
+      applyLaunchFullscreen();
+    });
     ipc.on('task', function (_event, message) {
       if (!message || typeof message !== 'object') return;
       if (message.type === 'windowState') {
         state.windowMaximized = !!message.maximized;
         updateTopbarView();
+        return;
+      }
+      if (/LoginWindowClosed$/.test(String(message.type || ''))) {
+        const justSucceeded = state.panLoginSuccessAt && (Date.now() - state.panLoginSuccessAt) < 6000;
+        const closedLabel = state.panLoginPendingLabel;
+        state.panLoginPending = '';
+        state.panLoginPendingLabel = '';
+        if (state.modal && state.modal.type === 'pan-accounts' && state.modal.pending) {
+          state.modal.pending = '';
+          renderModal();
+        }
+        setTimeout(function () { ipc.send('task', { type: 'getPanUserList' }); }, 450);
+        if (closedLabel && !justSucceeded) showToast('已关闭' + closedLabel + '登录窗口。', 'info', 2600);
         return;
       }
       if (message.type === 'unloadResource') {
@@ -2579,6 +2800,28 @@
       }
       if (message.type === 'MessAgeAlert') {
         const text = cleanInline(message.message);
+        if (message.task === 'addPanUserInfo') {
+          const label = state.panLoginPendingLabel || panProviderLabel(message.panCategory);
+          if (message.state === 'success') {
+            state.panLoginSuccessAt = Date.now();
+            state.panLoginPending = '';
+            state.panLoginPendingLabel = '';
+            if (state.modal && state.modal.type === 'pan-accounts') state.modal.pending = '';
+            showToast(label + '登录成功，账号已保存。', 'success', 3800);
+            ipc.send('task', { type: 'getPanUserList' });
+            setTimeout(function () { ipc.send('task', { type: 'getPanUserList' }); }, 1200);
+          } else if (message.state === 'error') {
+            state.panLoginPending = '';
+            state.panLoginPendingLabel = '';
+            if (state.modal && state.modal.type === 'pan-accounts') {
+              state.modal.pending = '';
+              state.modal.error = text || (label + '登录失败');
+              renderModal();
+            }
+            showToast(text || (label + '登录失败'), 'error', 5600);
+          }
+          return;
+        }
         if (message.state === 'error' && text) {
           state.lastOdeAlert = text;
           state.lastOdeAlertTime = Date.now();
@@ -2632,15 +2875,19 @@
     ipc.send('task', { type: 'getAppStoreList', search: '' });
     ipc.send('task', { type: 'syncDownlist' });
     handleRouteChange();
+    if (!pendingHomeWait) maybeShowPathPrompt();
+    if (launchArgRequestsFullscreen()) launchFullscreenPending = true;
+    if (launchFullscreenPending) applyLaunchFullscreen();
     if (waitForLibrary) {
       setTimeout(function () {
         if (state.libraryLoaded) return;
         state.libraryLoaded = true;
         if (app) app.classList.remove('booting');
-        if (pendingHomeWait) {
-          pendingHomeWait = false;
-          handleRouteChange();
-        }
+      if (pendingHomeWait) {
+        pendingHomeWait = false;
+        handleRouteChange();
+        setTimeout(maybeShowPathPrompt, 0);
+      }
       }, 1800);
     }
     window.dispatchEvent(new CustomEvent('ode-epic-ready'));

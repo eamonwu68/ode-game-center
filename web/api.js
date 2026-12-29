@@ -250,7 +250,7 @@ const state = {
   ranking: '',
   libraryLoaded: false,
   browse: { cat: '5', q: '', ranking: '', page: 1, list: [], total: 0, pageSize: 24, parentList: [], loading: false, loadingMore: false, error: '', token: 0, loadedKey: '' },
-  detail: { mode: 'online', id: null, loading: true, error: '', game: null, detail: null, packages: [], allPackages: [], omitted: 0, expanded: false, localId: null, local: null, token: 0, origin: 'store' },
+  detail: { mode: 'online', id: null, loading: true, error: '', game: null, detail: null, packages: [], allPackages: [], omitted: 0, expanded: false, mediaIndex: 0, localId: null, local: null, token: 0, origin: 'store' },
   library: { items: [], query: '' },
   libraryHealth: {},
   diskUsage: {},
@@ -267,7 +267,7 @@ const state = {
   windowFullScreen: false,
   booted: false,
   config: {},
-  prefs: { installPath: '', downloadPath: '', removeInstaller: true, createShortcut: true },
+  prefs: { installPath: '', downloadPath: '', removeInstaller: true, createShortcut: true, pathPrompt: false, pathSource: 'auto', recommended: { installPath: '', downloadPath: '' } },
   lastOdeAlert: '',
   lastOdeAlertTime: 0,
   pendingYidong: {},
@@ -285,21 +285,79 @@ function readOdeConfig() {
   } catch (e) { return {}; }
 }
 
+/* ---------- v2.0: sane default game paths ---------- */
+function pathIsUsable(dir, create) {
+  const value = String(dir == null ? '' : dir).trim();
+  if (!value) return false;
+  let resolved = '';
+  let root = '';
+  try { resolved = nodePath.resolve(value); root = nodePath.parse(resolved).root; } catch (e) { return false; }
+  if (!root || !nodeFs.existsSync(root)) return false;
+  try {
+    if (create && !nodeFs.existsSync(resolved)) nodeFs.mkdirSync(resolved, { recursive: true });
+    nodeFs.accessSync(nodeFs.existsSync(resolved) ? resolved : root, nodeFs.constants.W_OK);
+    return true;
+  } catch (e) { return false; }
+}
+
+/* Best default for a new install: the writable local drive (D:..Z:) with the
+   most free space, or a public folder on the system drive when only C: exists.
+   E:\Games is still picked on machines that have E:, matching the old default. */
+function autoInstallBaseDir() {
+  let best = '';
+  let bestFree = -1;
+  const letters = 'DEFGHIJKLMNOPQRSTUVWXYZ';
+  for (let i = 0; i < letters.length; i += 1) {
+    const root = letters.charAt(i) + ':\\';
+    if (!nodeFs.existsSync(root)) continue;
+    try { nodeFs.accessSync(root, nodeFs.constants.W_OK); } catch (e) { continue; }
+    let free = 0;
+    try {
+      if (typeof nodeFs.statfsSync === 'function') {
+        const st = nodeFs.statfsSync(root);
+        free = Number(st.bavail) * Number(st.bsize);
+      }
+    } catch (e) { free = 0; }
+    if (free > bestFree) { bestFree = free; best = root; }
+  }
+  if (best) return nodePath.join(best, 'Games');
+  const pub = process.env.PUBLIC || 'C:\\Users\\Public';
+  return nodePath.join(pub, 'Games');
+}
+
 function loadPrefs() {
   state.config = readOdeConfig();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(EPIC_PREF_KEY) || '{}') || {}; } catch (e) { saved = {}; }
   const setting = state.config.Setting || {};
-  let installDefault = saved.installPath || '';
-  if (!installDefault) {
-    installDefault = nodeFs.existsSync('E:\\EpicGames') ? 'E:\\EpicGames' : (setting.installPath || setting.downPath || 'E:\\Games');
-  }
-  const downloadDefault = saved.downloadPath || setting.downPath || setting.downPathing || installDefault;
+  const savedInstall = String(saved.installPath || '').trim();
+  const savedDownload = String(saved.downloadPath || '').trim();
+  const settingInstall = String(setting.installPath || '').trim();
+  const settingDown = String(setting.downPath || '').trim();
+  const settingDowning = String(setting.downPathing || '').trim();
+  const autoBase = autoInstallBaseDir();
+  let installDefault = '';
+  let pathSource = 'auto';
+  if (pathIsUsable(savedInstall)) { installDefault = savedInstall; pathSource = 'saved'; }
+  else if (pathIsUsable(settingInstall)) { installDefault = settingInstall; pathSource = 'ode'; }
+  else if (pathIsUsable(settingDown)) { installDefault = settingDown; pathSource = 'ode'; }
+  else installDefault = autoBase;
+  let downloadDefault = '';
+  if (pathIsUsable(savedDownload)) downloadDefault = savedDownload;
+  else if (pathIsUsable(settingDown)) downloadDefault = settingDown;
+  else if (pathIsUsable(settingDowning)) downloadDefault = settingDowning;
+  else downloadDefault = installDefault;
+  /* Only brand-new users (nothing saved and no usable ODE path) are asked once.
+     Upgrading users with a working E:\\Games keep it without a prompt. */
+  const existingPath = pathIsUsable(savedInstall) || pathIsUsable(settingInstall) || pathIsUsable(settingDown);
   state.prefs = {
     installPath: installDefault,
     downloadPath: downloadDefault,
     removeInstaller: saved.removeInstaller !== false,
-    createShortcut: saved.createShortcut !== false
+    createShortcut: saved.createShortcut !== false,
+    pathPrompt: !existingPath,
+    pathSource: pathSource,
+    recommended: { installPath: autoBase, downloadPath: autoBase }
   };
   let history = [];
   try { history = JSON.parse(localStorage.getItem('epicOde.history.v1') || '[]'); } catch (e) { history = []; }
@@ -582,6 +640,29 @@ function activePanAccount(category) {
   return state.panUsers.find(function (acc) { return acc && acc.panCategory === category && !acc.erron; }) || null;
 }
 
+/* v2.0: cloud-drive login providers supported by ODE's main process. Sending
+   the task opens ODE's own login window; ODE then stores the credential locally. */
+const PAN_LOGIN_PROVIDERS = [
+  { key: 'yidong', label: '移动云盘', task: 'firingyidongLogin', recommended: true },
+  { key: 'tianyi', label: '天翼云盘', task: 'firingTianYiLogin', recommended: true },
+  { key: 'kuake', label: '夸克网盘', task: 'firingKuakeuLogin' },
+  { key: 'baidu', label: '百度网盘', task: 'firingBaiduLogin' },
+  { key: '123pan', label: '123云盘', task: 'firing123panLogin' },
+  { key: 'xunlei', label: '迅雷云盘', task: 'firingXunleiLogin' },
+  { key: 'guangya', label: '光鸭云盘', task: 'firingGuangyaLogin' },
+  { key: 'pikpak', label: 'PikPak', task: 'firingPikpakLogin' },
+  { key: 'liantong', label: '联通云盘', task: 'firingLiantongLogin' },
+  { key: 'uc', label: 'UC 网盘', task: 'firingUcLogin' }
+];
+function panProviderInfo(key) {
+  const wanted = String(key || '').toLowerCase();
+  return PAN_LOGIN_PROVIDERS.find(function (p) { return p.key === wanted; }) || null;
+}
+function panProviderLabel(category) {
+  const info = panProviderInfo(category);
+  return info ? info.label : (String(category || '') || '网盘');
+}
+
 /* ---------- ODE package / source helpers ---------- */
 function packageProviders(row) {
   if (!row) return [];
@@ -733,7 +814,7 @@ async function resolveInstallSource(pkg, accounts) {
     try {
       if (provider.type === 'cloud') {
         const account = accounts.yidong;
-        if (!account) throw new Error('未检测到可用的移动云盘账号，请先在 ODE 原版界面登录移动云盘');
+        if (!account) throw new Error('未检测到可用的移动云盘账号，请先在「设置 → 网盘账号」登录移动云盘');
         const share = await resourceForm({ action: 'getPanAccountShare', folderId: provider.folderId });
         if (Number(share.erron) !== 0 || !share.download_id) throw new Error(share.msg || 'ODE 云盘暂时没有生成下载分享');
         const folder = await resourceForm({ action: 'getPanFolderFiles', folderId: provider.folderId });
@@ -746,14 +827,14 @@ async function resolveInstallSource(pkg, accounts) {
       }
       if (provider.type === 'yidong') {
         const account = accounts.yidong;
-        if (!account) throw new Error('未检测到可用的移动云盘账号，请先在 ODE 原版界面登录移动云盘');
+        if (!account) throw new Error('未检测到可用的移动云盘账号，请先在「设置 → 网盘账号」登录移动云盘');
         const part = parseYidongPart(provider.url);
         const files = await listYidongFiles(part.shortUrl, part.fileId, part.pass);
         return { kind: 'yidong', provider: provider.type, shortUrl: part.shortUrl, pass: part.pass, files: files, account: account };
       }
       if (provider.type === 'tianyi') {
         const account = accounts.tianyi;
-        if (!account) throw new Error('未检测到可用的天翼云盘账号，请先在 ODE 原版界面登录天翼云盘');
+        if (!account) throw new Error('未检测到可用的天翼云盘账号，请先在「设置 → 网盘账号」登录天翼云盘');
         const part = parseTianyiPart(provider.url);
         const files = await listTianyiFiles(part.shortUrl, part.fileId, part.pass);
         return { kind: 'tianyi', provider: provider.type, shortUrl: part.shortUrl, pass: part.pass, files: files, account: account };

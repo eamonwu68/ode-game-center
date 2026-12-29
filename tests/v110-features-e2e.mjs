@@ -225,19 +225,20 @@ async function main() {
     await page.evaluate(id => __epicOde.openGameById(id), id);
     try { await page.waitForFunction(id => { const d = __epicOde.state.detail; return __epicOde.state.view === 'detail' && d.mode === 'online' && String(d.id) === String(id) && !d.loading; }, id, { timeout: 20000 }); } catch (e) { continue; }
     await page.waitForTimeout(450);
-    galleryCount = await page.evaluate(() => document.querySelectorAll('.detail-page .gallery-item').length);
+    galleryCount = await page.evaluate(() => document.querySelectorAll('.detail-page .detail-media-thumb.image').length);
     if (galleryCount >= 3) { detailId = id; break; }
     await page.evaluate(() => __epicOde.navigate('/browse'));
     await page.waitForFunction(() => __epicOde.state.view === 'browse' && !__epicOde.state.browse.loading && __epicOde.state.browse.list.length >= 1 && document.querySelectorAll('.game-card').length >= 24, null, { timeout: 20000 });
     await page.waitForTimeout(350);
   }
   check('found an online detail with at least 3 screenshots for fullscreen gallery loading checks', !!detailId && galleryCount >= 3, { detailId, galleryCount });
-  await page.evaluate(() => { const g = document.querySelector('.detail-page .gallery-item'); g.scrollIntoView({ block: 'center' }); });
+  await page.evaluate(() => { const g = document.querySelector('.detail-page .detail-media-thumb.image'); g.scrollIntoView({ block: 'center' }); });
   await page.waitForTimeout(500);
   let gallery = null;
-  try { await page.waitForFunction(() => { const im = Array.from(document.querySelectorAll('.detail-page .gallery-item img')); return im.length >= 3 && im.every(i => i.complete && i.naturalWidth > 0); }, null, { timeout: 25000 }); } catch (e) { /* report below */ }
-  gallery = await page.evaluate(() => ({ count: document.querySelectorAll('.detail-page .gallery-item img').length, loaded: Array.from(document.querySelectorAll('.detail-page .gallery-item img')).filter(i => i.complete && i.naturalWidth > 0).length, lazyAttrs: Array.from(document.querySelectorAll('.detail-page .gallery-item img')).filter(i => i.hasAttribute('loading')).length, globalLazy: document.querySelectorAll('img[loading="lazy"]').length, view: __epicOde.state.view, full: __epicOde.state.windowFullScreen }));
-  check('in borderless fullscreen all detail gallery screenshots load eagerly (no loading="lazy" attributes anywhere)', gallery.count >= 3 && gallery.loaded === gallery.count && gallery.lazyAttrs === 0 && gallery.globalLazy === 0 && gallery.view === 'detail' && gallery.full === true, gallery);
+  const thumbSel = '.detail-page .detail-media-thumb.image img';
+  try { await page.waitForFunction((sel) => { const im = Array.from(document.querySelectorAll(sel)); return im.length >= 3 && im.every(i => i.complete && i.naturalWidth > 0); }, thumbSel, { timeout: 25000 }); } catch (e) { /* report below */ }
+  gallery = await page.evaluate((sel) => ({ count: document.querySelectorAll(sel).length, loaded: Array.from(document.querySelectorAll(sel)).filter(i => i.complete && i.naturalWidth > 0).length, lazyAttrs: Array.from(document.querySelectorAll(sel)).filter(i => i.hasAttribute('loading')).length, globalLazy: document.querySelectorAll('img[loading="lazy"]').length, view: __epicOde.state.view, full: __epicOde.state.windowFullScreen, frame: !!document.querySelector('.detail-media-frame') }), thumbSel);
+  check('in borderless fullscreen all detail gallery screenshots load eagerly inside the media box thumbnails (no loading="lazy" attributes anywhere)', gallery.count >= 3 && gallery.loaded === gallery.count && gallery.lazyAttrs === 0 && gallery.globalLazy === 0 && gallery.view === 'detail' && gallery.full === true && gallery.frame === true, gallery);
   await page.screenshot({ path: path.join(ROOT, 'screenshots', 'v110-fullscreen-gallery.png') });
   await page.keyboard.press('F11');
   await page.waitForFunction(() => __epicOde.state.windowFullScreen === false, null, { timeout: 6000 });

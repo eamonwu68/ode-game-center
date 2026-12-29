@@ -14,7 +14,7 @@ npm run check
 `tests/*.mjs` 是基于 Windows 桌面、真实 ODE 运行时副本、隔离用户目录、联网商店接口和注入式 Xbox 手柄的端到端回归。它们需要：
 
 - Windows 10/11 x64 与一个**从 ODE 官方运行时复制出来的隔离目录**（不能直接用日常使用的安装目录）；
-- 一个**隔离的 userData 副本**（不能指向真实 `%APPDATA%\ODE 多功能助手` 或 `%APPDATA%\ODE Game Center`）；
+- 一个**隔离的 userData 副本**（不能指向真实 `%APPDATA%\ODE 多功能助手`）；
 - `npm install` 获取 `playwright-core`；
 - 部分用例需要到 ODE 商店/图片/视频接口的联网访问；
 - 部分用例需要按脚本头注释预置的假游戏 fixture（`DummyGame.exe` 是 `cmd.exe` 副本、临时假文件夹/快捷方式、种子 JSON 记录）；
@@ -42,6 +42,10 @@ $env:ODE_TEST_USERDATA = 'E:/GameTools/epic-ode-dev/userdata'
 
 `v111-features-e2e.mjs` 覆盖 v1.11–v1.13 的统一商城/全部游戏首页、**页面标题位于类型卡下方并与热度筛选同一行**、**v1.13 肩键/扳机对调后的完整导航**、**类型页选中目标/滚动位置记忆**、全屏下 B 返回不退出、Y 热度筛选、View 全屏切换、手柄上下文按键提示与设置中的手柄按键说明，以及在线详情右栏安装包；需要至少 2 个本地游戏、联网访问全部游戏/在线详情，并使用脚本内置的注入式标准 Xbox 手柄。v1.13 起：LB/RB 切换类型页与本地库封面、并在详情等其他页面按住整页滚动；LT/RT 切换页面（商城 · 库 · 下载）、安装弹窗版本、灯箱图片与虚拟键盘字符页；测试还校验上下文键帽位置（顶栏 LT/RT、类型行 LB/RB、热度旁 Y）及帮助浮层文案。全屏退出只使用 View/F11/标题栏按钮（Esc/B 是正常返回）。v110/v19-lightbox-store 已适配统一商城路由（`/browse`）；`v18-ui-fixes-e2e.mjs` 和完整版 `gamepad-e2e.mjs` 仍断言 v1.10 及之前的旧交互（商城主页、Y 搜索、View 打开说明、LB/RB 切页），仅保留作历史参考。
 
+`v114-launch-fullscreen-e2e.mjs` 覆盖 `--fullscreen` 冷启动/已运行二次实例进入无边框全屏、F11 退出与重复启动只聚焦；只使用隔离运行时与隔离 profile。
+
+`v200-features-e2e.mjs` 覆盖 v2.0.0 四项新功能：在线详情媒体框（主舞台、缩略图切换、灯箱、左右箭头、介绍位于媒体框下方，顶部/右栏不变）；设置的「网盘账号」列表与 10 个登录入口，点击「夸克网盘」后确认 ODE 主进程真实弹出登录窗口并关闭（不输入任何凭据）；默认 GitHub 更新源、仅检查不下载、SHA-256 错误阻止安装、确认安装后下载校验并退出应用；全新 profile 首启路径弹窗（不硬编码 `E:\Games`）、保存自定义路径、引导进入网盘账号管理及第二次启动不再提示。该用例会在隔离运行时目录临时写 `update-config.json`、使用 `file://` 本地更新源与假安装程序，并在结束时清理；请先确保 `E:/GameTools/` 下不存在同名临时文件。测试不会登录真实网盘账号、不会改动真实 profile，也不会真正运行系统安装器。
+
 ## 运行示例
 
 ```powershell
@@ -52,19 +56,23 @@ node tests/gamepad-e2e.mjs
 node tests/gamepad-suspend-e2e.mjs
 node tests/v110-features-e2e.mjs
 node tests/v111-features-e2e.mjs
+node tests/v114-launch-fullscreen-e2e.mjs
+node tests/v200-features-e2e.mjs
 ```
 
 各脚本如何断言、需要哪些 fixture 见脚本头注释；测试结果写入被 `.gitignore` 忽略的 `verification/`，不要提交真实环境输出。
 
-## v1.13.0 本地验证摘要
+## v2.0.0 本地验证摘要
 
-2026-12-28 在隔离开发环境与最终 v1.13.0 安装包（临时安装到含空格目录、隔离 profile 副本）上运行：
+2026-12-29 在隔离开发环境与最终 v2.0.0 安装包（临时安装到含空格目录 `E:\GameTools\ODE GC v200 Test`、隔离 profile 副本）上运行：
 
 | 用例 | 结果 |
 | --- | --- |
-| `tests/v111-features-e2e.mjs` | 33/33（开发环境与最终 v1.13.0 安装包各一次；含 LB/RB 切类型与封面、LT/RT 切页/虚拟键盘切页、详情页 LB/RB 滚动、新映射帮助说明） |
-| `tests/v110-features-e2e.mjs` | 23/23（v1.13.0 开发环境；类型/封面切换现在使用 LB/RB，全屏退出改用 F11/View，已适配统一商城路由） |
-| `tests/v19-lightbox-store-e2e.mjs` | 12/12（v1.11.0 开发环境；已适配全部游戏页；v1.12/v1.13 未改动其覆盖的鼠标/触屏交互） |
-| `tests/v19-features-e2e.mjs` | 29/29（v1.9.0 基线，保留作历史参考；v1.11.0 未改动其覆盖的数据功能） |
+| `tests/v200-features-e2e.mjs` | 23/23（最终安装包；开发环境也通过。覆盖首启路径/引导、媒体框、网盘登录窗口、更新只提示+校验失败阻止+确认安装退出） |
+| `tests/v111-features-e2e.mjs` | 33/33（开发环境修复过期头像 403 后通过，最终安装包通过；已适配主栏顺序「预告与画面 → 关于这款游戏」） |
+| `tests/v110-features-e2e.mjs` | 23/23（开发环境通过，最终安装包首次因远程图片加载时序抖动失败、重跑通过；已适配媒体框缩略图加载检查） |
+| `tests/v114-launch-fullscreen-e2e.mjs` | 7/7（开发环境与最终安装包各一次） |
+| `tests/v19-lightbox-store-e2e.mjs` | 12/12（v1.11.0 开发环境；v2.0 未改动其覆盖的鼠标/触屏交互） |
+| `tests/v19-features-e2e.mjs` | 29/29（v1.9.0 基线，保留作历史参考；v2.0 未改动其覆盖的数据功能） |
 
-未在真实游戏库上执行修复、清理、导入或卸载；真实账号凭据不属于本仓库测试范围。
+未在真实游戏库上执行修复、清理、导入或卸载；未登录或修改真实网盘账号；更新测试使用假安装程序与 `file://` 本地更新源，不会运行系统安装器。
