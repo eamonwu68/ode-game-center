@@ -19,7 +19,7 @@
 
 ## 最新版本
 
-- **v2.0.0（build 21）** · Windows 10/11 x64 · 安装包约 0.9 MB（不含 ODE 本体）
+- **v2.0.1（build 22）** · Windows 10/11 x64 · 安装包约 0.9 MB（不含 ODE 本体）
 - **[⬇ 下载安装包](https://github.com/eamonwu68/ode-game-center/releases/latest)**（GitHub Releases，附带 `SHA256SUMS.txt` 与 `latest.json`）
 - 也可以直接查看 [`release/RELEASE_NOTES.md`](release/RELEASE_NOTES.md) 和 [`CHANGELOG.md`](CHANGELOG.md)
 - 历史版本号、构建号、安装包文件名与 SHA-256 都保存在 [`release/release-history.json`](release/release-history.json)
@@ -38,7 +38,7 @@
 
 - **首次启动路径选择**：全新用户首次打开会弹出「选择游戏存放位置」，自动检测可用磁盘（优先空闲空间最大的非系统盘；只有 C 盘时使用 `C:\Users\Public\Games`），可确认或修改后再保存，不再默认写死可能不存在的 `E:\Games`。已有可用路径的老用户不会被打断，之后可在「设置 → 位置」中修改或点「使用推荐」。
 - **在应用内登录网盘账号**：首次引导与「设置 → 网盘账号」可直接选择移动云盘、天翼云盘、夸克、百度、123、迅雷、光鸭、PikPak、联通、UC 网盘；点击后由 ODE 直接打开对应登录窗口，登录成功会自动保存并刷新账号列表，不再需要退回原版界面。安装游戏使用移动云盘或天翼云盘。**本项目的界面层不读取或保存账号密码、Cookie；凭据由 ODE 自己写入用户目录。**
-- **在线更新检查**：启动后自动检查，也可在「设置 → 检查更新」手动检查；默认读取 GitHub Releases 的 `latest.json`。发现新版本会先展示更新说明，只有点击「下载并安装」才会下载、校验 SHA-256 后静默升级并重启，不会自动下载或安装；账号、游戏库与存档保留。可用程序目录的 `runtime\update-config.json` 改用自定义更新源。
+- **在线更新检查**：启动后自动检查，也可在「设置 → 检查更新」手动检查；默认通过 GitHub Releases API（`api.github.com/repos/eamonwu68/ode-game-center/releases/latest`）读取最新版本并下载资产，兼容旧静态 `latest.json` 源并保留其作为备用。发现新版本会先展示更新说明，只有点击「下载并安装」才会下载、校验 SHA-256 后静默升级并重启，不会自动下载或安装；账号、游戏库与存档保留。可用程序目录的 `runtime\update-config.json` 改用自定义更新源。
 - 安装版用户数据位置：`%APPDATA%\ODE 多功能助手`。本地库、下载记录由 ODE 保存；额外文件包括 `epic-ode-playtime.json`（游玩时间）、`epic-ode-reviews.json`（评分评价）、`epic-ode-game-prefs.json`（启动参数/快捷方式路径）、`epic-ode-ui.json` 等。设置页的「本地数据备份」可以导出/导入这些数据（不包含账号、游戏存档和游戏文件）。
 - Windows「设置 → 应用」卸载（或开始菜单卸载）会删除程序目录与快捷方式，但**保留** `%APPDATA%\ODE 多功能助手` 中的账号、游戏库、游玩时间与偏好；需要彻底清除时手动删除该目录。
 
@@ -153,18 +153,18 @@ npm run check          # 语法 + JSON 版本/发布元数据一致性，无需 
 
 `tests/` 里的 E2E 用例是 Windows 本机回归，**不会在 GitHub Actions 上运行**：它们需要一份从 ODE 运行时复制的隔离程序目录（`ODE_RUNTIME_EXE`）、隔离的 userData（`ODE_TEST_USERDATA`，脚本会拒绝真实用户目录）以及部分用例所需的假游戏 fixture/联网。完整说明见 [`docs/TESTING.md`](docs/TESTING.md)。
 
-当前 v2.0.0 的本地回归结果（2026-12-29，隔离开发环境与最终 2.0.0 安装包）：
+当前 v2.0.1 的本地回归结果（2026-12-29，隔离开发环境与最终 2.0.1 安装包）：
 
 | 用例 | 结果 |
 | --- | --- |
-| `tests/v200-features-e2e.mjs`（首启路径与引导、网盘登录窗口接管、GitHub 更新只提示/校验失败阻止/确认安装、详情页媒体框与介绍顺序） | **23 / 23 通过** |
+| `tests/v200-features-e2e.mjs`（首启路径与引导及跨重启持久化、网盘登录窗口接管、默认 GitHub API 检查与更新只提示/校验失败阻止/确认安装、详情页媒体框与介绍顺序） | **24 / 24 通过** |
 | `tests/v111-features-e2e.mjs`（统一商城层级、标题下移同排、LB/RB 类型页切换与焦点、LT/RT 页面切换、LB/RB 库内封面切换与详情滚动、虚拟键盘 LT/RT 切页、类型页目标/滚动记忆、全屏返回不退出、Y 热度筛选、View 全屏、手柄上下文纯键帽提示、设置内说明、详情右栏安装） | **33 / 33 通过** |
-| `tests/v110-features-e2e.mjs`（无边框全屏、LB/RB 类型/封面切换、全屏图片加载、窗口图标；已适配媒体框缩略图与统一商城） | **23 / 23 通过（最终包首跑因远程图片时序抖动，重跑通过）** |
+| `tests/v110-features-e2e.mjs`（无边框全屏、LB/RB 类型/封面切换、全屏图片加载、窗口图标；已适配媒体框缩略图与统一商城） | **23 / 23 通过** |
 | `tests/v114-launch-fullscreen-e2e.mjs`（`--fullscreen` 冷启动、二次实例全屏激活、F11 恢复） | **7 / 7 通过** |
 | `tests/v19-lightbox-store-e2e.mjs`（灯箱缩略图/滚轮/触屏、商城窗口化；已适配全部游戏页） | **12 / 12 通过（v1.11.0 开发环境）** |
 | `tests/v19-features-e2e.mjs`（v1.9.0 基线：本地库体检/修复/清理/占用/选项/备份/外部计时/后台降频） | **29 / 29 通过（v1.9.0）** |
 
-> v1.8/v1.10 的旧 `v18-ui-fixes-e2e.mjs` / `gamepad-e2e.mjs` 断言的是旧“商城主页 + Y 搜索 + View 开说明 + LB/RB 切换页面”的交互，保留作历史参考；v1.11.0 起的新交互与 v1.13.0 的肩键/扳机对调由 `v111-features-e2e.mjs` 覆盖。v2.0.0 的更新测试只使用本地 `file://` 清单与假安装程序，不会真正升级本机；未登录或修改真实网盘账号。
+> v1.8/v1.10 的旧 `v18-ui-fixes-e2e.mjs` / `gamepad-e2e.mjs` 断言的是旧“商城主页 + Y 搜索 + View 开说明 + LB/RB 切换页面”的交互，保留作历史参考；v1.11.0 起的新交互与 v1.13.0 的肩键/扳机对调由 `v111-features-e2e.mjs` 覆盖。v2.0 的更新测试会真实检查 GitHub API，其余安装流程只使用本地 `file://` 清单与假安装程序，不会真正升级本机；未登录或修改真实网盘账号。
 
 > 真实环境验收记录、截图与本地开发日志含个人路径/游玩数据，因此不进入公共仓库；`verification/`、`screenshots/`、`.local-notes/` 已在 `.gitignore` 中忽略。测试仅使用隔离 profile；**禁止**把 `ODE_TEST_USERDATA` 指向真实用户目录，也不要让 fixture 指向真实游戏文件。
 
@@ -225,7 +225,7 @@ npm run check          # 语法 + JSON 版本/发布元数据一致性，无需 
 ## 已知限制
 
 - 安装包未做商业代码签名；SmartScreen 可能提示未知发布者。
-- 在线更新默认读取 GitHub Releases 的 `latest.json`；网络不可达或资产缺失时只会在设置页/弹窗显示错误，不影响使用。可用 `runtime\update-config.json` 改用自定义更新源。手动下载新版安装包覆盖安装始终可用。
+- 在线更新默认通过 GitHub Releases API 检测并下载资产；API 限额、网络不可达或资产缺失时只会在设置页/弹窗显示错误（会自动尝试 `latest.json` 备用源），不影响使用。可用 `runtime\update-config.json` 改用自定义更新源。手动下载新版安装包覆盖安装始终可用。
 - 商店、详情媒体、外部启动识别依赖 ODE 自身运行时/接口与网络；不同 ODE 版本行为可能变化，本项目固定的官方基线为 1.7.0。
 - 本项目的界面层不会读取或上传账号密码、Cookie、游玩记录；评分评价、游玩时间、启动参数与偏好都只保存在本机用户目录（除非用户主动导出备份）。
 - 手柄验证使用标准映射的 Xbox 手柄注入测试；未覆盖所有实体手柄/驱动差异。

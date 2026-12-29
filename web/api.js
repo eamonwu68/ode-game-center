@@ -325,10 +325,39 @@ function autoInstallBaseDir() {
   return nodePath.join(pub, 'Games');
 }
 
+function uiPrefsFile() {
+  try { return remote && remote.app ? nodePath.join(remote.app.getPath('userData'), 'epic-ode-ui.json') : ''; } catch (e) { return ''; }
+}
+
+function readUiPrefsFile() {
+  const file = uiPrefsFile();
+  if (!file) return {};
+  try { return JSON.parse(String(nodeFs.readFileSync(file, 'utf8')).replace(/^\uFEFF/, '')) || {}; } catch (e) { return {}; }
+}
+
+function writeUiPrefsFile(patch) {
+  const file = uiPrefsFile();
+  if (!file) return;
+  try {
+    const current = readUiPrefsFile();
+    const next = Object.assign({}, current, patch || {});
+    nodeFs.mkdirSync(nodePath.dirname(file), { recursive: true });
+    nodeFs.writeFileSync(file, JSON.stringify(next, null, 2), 'utf8');
+  } catch (e) { /* profile may be read-only; localStorage still works in this session */ }
+}
+
 function loadPrefs() {
   state.config = readOdeConfig();
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(EPIC_PREF_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  /* v2.0.1: also persist path preferences in a real file. localStorage is
+     flushed by Chromium asynchronously, so an abrupt shutdown could lose a
+     path chosen in the first-run dialog. Pick whichever copy is newer. */
+  const savedInFile = readUiPrefsFile().prefs;
+  if (savedInFile && typeof savedInFile === 'object' &&
+      (Number(savedInFile.savedAt) || 0) >= (Number(saved.savedAt) || 0)) {
+    saved = Object.assign({}, saved, savedInFile);
+  }
   const setting = state.config.Setting || {};
   const savedInstall = String(saved.installPath || '').trim();
   const savedDownload = String(saved.downloadPath || '').trim();
@@ -366,14 +395,17 @@ function loadPrefs() {
 }
 
 function savePrefs() {
+  const payload = {
+    installPath: state.prefs.installPath,
+    downloadPath: state.prefs.downloadPath,
+    removeInstaller: !!state.prefs.removeInstaller,
+    createShortcut: !!state.prefs.createShortcut,
+    savedAt: Date.now()
+  };
   try {
-    localStorage.setItem(EPIC_PREF_KEY, JSON.stringify({
-      installPath: state.prefs.installPath,
-      downloadPath: state.prefs.downloadPath,
-      removeInstaller: !!state.prefs.removeInstaller,
-      createShortcut: !!state.prefs.createShortcut
-    }));
+    localStorage.setItem(EPIC_PREF_KEY, JSON.stringify(payload));
   } catch (e) { /* localStorage unavailable */ }
+  writeUiPrefsFile({ prefs: payload });
 }
 
 function saveSearchHistory(keyword) {

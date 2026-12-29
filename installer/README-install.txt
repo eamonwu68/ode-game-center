@@ -34,11 +34,13 @@ ODE Game Center —— 安装、账号与升级说明
    - 覆盖界面层与工具，保留 %APPDATA%\ODE 多功能助手 中的网盘登录、游戏库记录、
      画面偏好与游玩时间；
    - 完成后自动重新启动。无需先卸载旧版本。
-2. 程序内置在线更新检查：启动后自动检查，也可在「设置 → 检查更新」手动检查。默认从
-   GitHub Releases 的 latest.json 读取版本信息；发现新版本时先弹出更新说明，只有点击
+2. 程序内置在线更新检查：启动后自动检查，也可在「设置 → 检查更新」手动检查。默认通过
+   GitHub Releases API 读取最新版本并下载资产（同时兼容/备用 latest.json 静态清单）；
+   发现新版本时先弹出更新说明，只有点击
    「下载并安装」才会下载安装包、校验 SHA-256，然后静默运行新版安装器覆盖升级并重启。
    不点确认不会自动下载或安装，账号、游戏库记录与游玩时间都会保留。
-3. 也支持自定义更新源：在程序目录的 runtime\update-config.json 中写入
+3. 也支持自定义更新源（静态 latest.json 或 GitHub API 地址）：在程序目录的
+   runtime\update-config.json 中写入
    {"feedUrl":"https://你的地址/latest.json","autoCheck":true} 即可（autoCheck 设为 false
    只保留手动检查）。latest.json 中的 setupUrl 可以是相对文件名（相对于 latest.json 所在
    位置）或完整 URL。

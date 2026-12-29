@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * v2.0.0 feature regression (Windows, isolated ODE runtime/profile):
+ * v2.0.x feature regression (Windows, isolated ODE runtime/profile):
  *  1. Detail page: one media box (stage + thumbnail strip) at the top of the left
  *     column, description below it, thumbnails switch the stage, images open the
  *     lightbox, arrows step through items; hero and right column stay unchanged.
@@ -240,7 +240,17 @@ async function main() {
 
   /* ---------- 3. update check, opt-in install and SHA verification ---------- */
   const defaultCfg = await page.evaluate(() => window.UpdateCenter.readUpdateConfig());
-  check('the default update feed is the GitHub Releases latest.json', defaultCfg.feedUrl === 'https://github.com/eamonwu68/ode-game-center/releases/latest/download/latest.json', defaultCfg);
+  check('the default update feed is the GitHub Releases API (not the plain github.com page)', defaultCfg.feedUrl === 'https://api.github.com/repos/eamonwu68/ode-game-center/releases/latest' && defaultCfg.autoCheck === true, defaultCfg);
+  const liveCheck = await page.evaluate(async () => {
+    const ok = await window.UpdateCenter.checkNow();
+    const st = window.UpdateCenter.getState();
+    return { ok, status: st.status, feedUrl: st.feedUrl, tag: st.feed && st.feed.tag_name, version: st.feed && st.feed.version, error: st.lastError, modal: __epicOde.state.modal ? __epicOde.state.modal.type : null };
+  });
+  check('the default GitHub API check reaches Releases without a proxy and reports the current release', liveCheck.ok === true && (liveCheck.status === 'up-to-date' || liveCheck.status === 'available') && /^https:\/\/api\.github\.com\//.test(liveCheck.feedUrl) && !liveCheck.error, liveCheck);
+  if (liveCheck.modal === 'update') {
+    await clickSel(page, '.update-modal .modal-foot [data-action="close-modal"]');
+    await page.waitForFunction(() => !__epicOde.state.modal, null, { timeout: 5000 });
+  }
   fs.copyFileSync('C:/Windows/System32/where.exe', fakeSetup);
   const fakeStat = fs.statSync(fakeSetup);
   const fakeSha = sha256File(fakeSetup);
@@ -346,15 +356,15 @@ async function main() {
   if (customGames.includes('v200-custom-games') && fs.existsSync(customGames)) fs.rmSync(customGames, { recursive: true, force: true });
 
   const errors = [].concat.apply([], allErrors);
-  check('no page/console errors during the v2.0.0 feature checks', errors.length === 0, errors.slice(0, 5));
+  check('no page/console errors during the v2.0 feature checks', errors.length === 0, errors.slice(0, 5));
 
   fs.mkdirSync(path.join(ROOT, 'verification'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'verification', 'v200-features-result.json'), JSON.stringify({ finishedAt: new Date().toISOString(), checks: results }, null, 2));
-  console.log('V2.0.0 FEATURE REGRESSION PASSED');
+  console.log('V2.0 FEATURE REGRESSION PASSED');
   process.exit(0);
 }
 main().catch((err) => {
   try { cleanup(); } catch (e) { /* ignore */ }
-  console.error('V2.0.0 FEATURE REGRESSION FAILED:', err && err.stack ? err.stack : err);
+  console.error('V2.0 FEATURE REGRESSION FAILED:', err && err.stack ? err.stack : err);
   process.exit(1);
 });

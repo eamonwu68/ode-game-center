@@ -2,6 +2,14 @@
 
 所有重要变更记录在此文件。版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)；`version.json` 的 `build` 是每次发布单调递增的整数。完整安装包与校验值见 [GitHub Releases](https://github.com/eamonwu68/ode-game-center/releases)。
 
+## [2.0.1] - 2026-12-29 (build 22)
+
+### Fixed
+
+- **更新检查的网络连通性**：默认更新源从 `github.com/.../releases/latest/download/latest.json` 改为 GitHub Releases API（`https://api.github.com/repos/eamonwu68/ode-game-center/releases/latest`）。`web/update.js` 现在同时解析 GitHub API release 对象（`tag_name`、`assets`、`digest`、`body`）和原静态 `latest.json`；安装包下载使用 API asset 地址（`Accept: application/octet-stream`），该地址经 `release-assets.githubusercontent.com` 提供，在无法直连 `github.com` 的网络下也能工作。默认 API 源失败时会自动尝试原 `latest.json` 静态地址作为备用。
+- **首启路径偏好持久化更可靠**：`savePrefs` 除了 localStorage 还同步写入用户目录 `epic-ode-ui.json` 的 `prefs` 字段（带 `savedAt` 时间戳），加载时取较新的副本。这样即使进程异常退出或 localStorage 尚未落盘，用户确认的自定义路径也不会丢失、首启路径弹窗不会重复出现。
+- 版本 `2.0.0` 的内容全部包含在本版中（首启路径、应用内网盘登录、先确认再安装的更新流程、详情页媒体框、`--fullscreen` 支持）。
+
 ## [2.0.0] - 2026-12-29 (build 21)
 
 ### Added

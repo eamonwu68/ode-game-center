@@ -41,12 +41,13 @@ git push origin main
 
 > 构建前请确认 `version.json` 的 `odeBaseline` 与 `installer/ode-baseline.json` 一致。更新官方基线时同时更新两份文件及官方安装包 SHA-256/大小。
 
-### 在线更新（v2.0.0 起默认启用）
+### 在线更新（v2.0.0 起默认启用，v2.0.1 改用 API）
 
-- `version.json` 的 `updateFeedUrl` 默认是 `https://github.com/eamonwu68/ode-game-center/releases/latest/download/latest.json`。`release.mjs` 生成的 `latest.json` 中 `setupUrl` 是安装包文件名，会相对 `latest.json` 所在地址解析，因此在 GitHub Release 的 `latest/download/` 下可直接使用；每次发布必须把 `latest.json` 与 `ODEGameCenter-Setup-X.Y.Z.exe` 一起上传为资产（当前流程已包含）。
-- 应用启动约 6 秒后自动检查，设置页「检查更新」也可手动检查。**检查只读取清单并比较版本，不会自动下载**；发现新版本会弹出更新说明，用户点击「下载并安装」后才下载、校验大小与 SHA-256、静默运行安装器覆盖升级并退出应用。校验失败会删除临时包并显示错误。
-- 如需更换更新源（对象存储、静态站点等），有两种方式：构建时 `node release.mjs --bump patch --feed-url "https://你的域名/latest.json" --notes "..."`（写入 `version.json` 与 `app-version.js`）；或在已安装目录的 `runtime\update-config.json` 写入 `{ "feedUrl": "https://你的域名/latest.json", "autoCheck": true }`（`autoCheck:false` 只保留手动检查，`feedUrl:""` 可禁用）。
-- 自定义清单字段：`version`（SemVer）、`setupUrl`（相对文件名或完整 URL）、`sha256`（64 位十六进制）、`size`（字节）、`notes`（更新说明）、`releasedAt`。`setupUrl` 不可达、哈希/大小不符或清单缺字段时，更新会中止并显示错误。
+- `version.json` 的 `updateFeedUrl` 默认是 `https://api.github.com/repos/eamonwu68/ode-game-center/releases/latest`。程序同时解析 GitHub API release 对象（`tag_name` / `assets` / `digest` / `body`）和静态 `latest.json`；安装包使用 API asset 地址（`Accept: application/octet-stream`，会跳转到 `release-assets.githubusercontent.com`）。这样即使 `github.com` 被拦截，只要 `api.github.com` 与 `release-assets.githubusercontent.com` 可达，检查与下载仍能工作。默认 API 源失败时还会自动尝试 `https://github.com/eamonwu68/ode-game-center/releases/latest/download/latest.json` 作为备用。
+- 每次发布必须把 `latest.json` 与 `ODEGameCenter-Setup-X.Y.Z.exe` 一起上传为 Release 资产（当前流程已包含）；`latest.json` 也用于备用源和第三方镜像。`release.mjs` 生成的 `latest.json` 中 `setupUrl` 是安装包文件名，会相对 `latest.json` 所在地址解析。
+- 应用启动约 6 秒后自动检查，设置页「检查更新」也可手动检查。**检查只读取清单/API 并比较版本，不会自动下载**；发现新版本会弹出更新说明，用户点击「下载并安装」后才下载、校验大小与 SHA-256、静默运行安装器覆盖升级并退出应用。校验失败会删除临时包并显示错误。
+- 如需更换更新源（对象存储、静态站点、其他 GitHub 仓库的 API 等），有两种方式：构建时 `node release.mjs --bump patch --feed-url "https://你的地址" --notes "..."`（写入 `version.json` 与 `app-version.js`）；或在已安装目录的 `runtime\update-config.json` 写入 `{ "feedUrl": "https://你的地址", "autoCheck": true }`（`autoCheck:false` 只保留手动检查，`feedUrl:""` 可禁用）。
+- 自定义静态清单字段：`version`（SemVer）、`setupUrl`（相对文件名或完整 URL）、`sha256`（64 位十六进制）、`size`（字节）、`notes`（更新说明）、`releasedAt`。GitHub API 资产若缺 `digest`，会尝试读取同 Release 中的 `latest.json` 获取 SHA-256 与说明。`setupUrl` 不可达、哈希/大小不符或缺字段时，更新会中止并显示错误。
 - 用户也可以不检查更新：直接收到新版 Setup 双击覆盖安装，账号与数据保留。
 
 ### 创建标签与 GitHub Release

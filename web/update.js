@@ -12,7 +12,11 @@
   const remote = require('electron').remote;
 
   const APP = window.__ODE_GC_VERSION__ || { version: '0.0.0', build: 0, appName: 'ODE Game Center', updateFeedUrl: '' };
-  const DEFAULT_FEED_URL = 'https://github.com/eamonwu68/ode-game-center/releases/latest/download/latest.json';
+  /* GitHub's API + asset redirect hosts are reachable on networks where the
+     plain github.com release page is blocked; keep the static latest.json as a
+     fallback for API rate limits or other outages. Both shapes are accepted. */
+  const DEFAULT_FEED_URL = 'https://api.github.com/repos/eamonwu68/ode-game-center/releases/latest';
+  const FALLBACK_FEED_URL = 'https://github.com/eamonwu68/ode-game-center/releases/latest/download/latest.json';
   const UC = {
     current: APP,
     checking: false,
@@ -100,8 +104,9 @@
     return 0;
   }
 
-  function fetchBuffer(urlStr, redirects) {
+  function fetchBuffer(urlStr, redirects, headers) {
     const left = redirects === undefined ? 5 : redirects;
+    const reqHeaders = Object.assign({ 'User-Agent': 'ODE-Game-Center/' + APP.version, 'Cache-Control': 'no-cache' }, headers || {});
     return new Promise(function (resolve, reject) {
       let u;
       try { u = new NodeURL(urlStr); } catch (e) { reject(new Error('更新地址无效')); return; }
@@ -114,12 +119,12 @@
       }
       if (u.protocol !== 'https:' && u.protocol !== 'http:') { reject(new Error('仅支持 https / http 更新源')); return; }
       const lib = u.protocol === 'https:' ? https : http;
-      const req = lib.get(u, { headers: { 'User-Agent': 'ODE-Game-Center/' + APP.version, 'Cache-Control': 'no-cache' } }, function (res) {
+      const req = lib.get(u, { headers: reqHeaders }, function (res) {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
           if (left <= 0) { reject(new Error('重定向次数过多')); return; }
           let nextUrl; try { nextUrl = new NodeURL(res.headers.location, u).toString(); } catch (e) { reject(e); return; }
-          fetchBuffer(nextUrl, left - 1).then(resolve, reject);
+          fetchBuffer(nextUrl, left - 1, headers).then(resolve, reject);
           return;
         }
         if (res.statusCode !== 200) { res.resume(); reject(new Error('更新源返回 HTTP ' + res.statusCode)); return; }
@@ -149,7 +154,7 @@
       }
       if (u.protocol !== 'https:' && u.protocol !== 'http:') { reject(new Error('仅支持 https / http 更新源')); return; }
       const lib = u.protocol === 'https:' ? https : http;
-      const req = lib.get(u, { headers: { 'User-Agent': 'ODE-Game-Center/' + APP.version } }, function (res) {
+      const req = lib.get(u, { headers: { 'User-Agent': 'ODE-Game-Center/' + APP.version, 'Accept': 'application/octet-stream' } }, function (res) {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
           if (left <= 0) { reject(new Error('重定向次数过多')); return; }
@@ -209,6 +214,47 @@
     }, 1400);
   }
 
+  /* Accept both the GitHub Releases API object and our static latest.json, so
+     the API remains the default while a configured feed or fallback still works. */
+  async function normalizeFeed(rawFeed, feedUrl) {
+    if (!rawFeed || typeof rawFeed !== 'object') throw new Error('更新清单无效');
+    if (Array.isArray(rawFeed.assets) && rawFeed.tag_name !== undefined) {
+      const assets = rawFeed.assets.filter(function (a) { return a && a.name; });
+      const setup = assets.find(function (a) { return /^ODEGameCenter-Setup-.*\.exe$/i.test(a.name); }) || assets.find(function (a) { return /\.exe$/i.test(a.name); });
+      if (!setup) throw new Error('GitHub Release 中没有找到安装包资产');
+      let notes = String(rawFeed.body || '');
+      let sha = '';
+      if (setup.digest && /^sha256:/i.test(String(setup.digest))) sha = String(setup.digest).slice(7);
+      if (!sha || !notes) {
+        const meta = assets.find(function (a) { return /^latest\.json$/i.test(a.name); });
+        if (meta && meta.url) {
+          try {
+            const mb = await fetchBuffer(meta.url, 5, { Accept: 'application/octet-stream' });
+            const parsed = JSON.parse(mb.toString('utf8').replace(/^\uFEFF/, ''));
+            if (!sha && parsed && parsed.sha256) sha = String(parsed.sha256);
+            if (!notes && parsed && parsed.notes) notes = String(parsed.notes);
+          } catch (e) { /* fall back to validation error when no digest is available */ }
+        }
+      }
+      return {
+        version: String(rawFeed.tag_name || '').replace(/^v/i, ''),
+        notes: notes,
+        setupUrl: setup.url || setup.browser_download_url || '',
+        sha256: sha,
+        size: Number(setup.size) || 0,
+        releasedAt: rawFeed.published_at || rawFeed.created_at || ''
+      };
+    }
+    return {
+      version: rawFeed.version,
+      notes: rawFeed.notes || '',
+      setupUrl: rawFeed.setupUrl,
+      sha256: rawFeed.sha256,
+      size: Number(rawFeed.size) || 0,
+      releasedAt: rawFeed.releasedAt || ''
+    };
+  }
+
   /* Check only: fetch the feed and validate it. Downloading/installing is always
      a separate, explicit user action (installAvailable), never a side effect of
      the automatic startup check. */
@@ -227,11 +273,25 @@
     UC.status = 'checking';
     emit();
     try {
-      const feedBuf = await fetchBuffer(cfg.feedUrl);
-      let feed;
-      try { feed = JSON.parse(feedBuf.toString('utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new Error('更新清单不是有效的 JSON'); }
-      UC.feed = feed;
+      const candidates = [cfg.feedUrl];
+      if (cfg.feedUrl === DEFAULT_FEED_URL) candidates.push(FALLBACK_FEED_URL);
+      let rawFeed = null;
+      let usedUrl = cfg.feedUrl;
+      let lastError = null;
+      for (let i = 0; i < candidates.length; i += 1) {
+        try {
+          const apiLike = /api\.github\.com/i.test(candidates[i]);
+          const buf = await fetchBuffer(candidates[i], 5, apiLike ? { Accept: 'application/vnd.github+json' } : {});
+          try { rawFeed = JSON.parse(buf.toString('utf8').replace(/^\uFEFF/, '')); } catch (e) { throw new Error('更新清单不是有效的 JSON'); }
+          usedUrl = candidates[i];
+          break;
+        } catch (e) { lastError = e; }
+      }
+      if (!rawFeed) throw (lastError || new Error('无法读取更新清单'));
+      UC.feedUrl = usedUrl;
+      UC.feed = rawFeed;
       UC.lastCheckedAt = Date.now();
+      const feed = await normalizeFeed(rawFeed, usedUrl);
       if (!feed || !/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(String(feed.version || ''))) throw new Error('更新清单缺少有效的 version');
       if (compareVersions(feed.version, APP.version) <= 0) {
         UC.status = 'up-to-date';
@@ -241,7 +301,7 @@
       if (!feed.sha256 || !/^[a-fA-F0-9]{64}$/.test(String(feed.sha256))) throw new Error('更新清单缺少 SHA-256 校验值');
       if (!feed.setupUrl) throw new Error('更新清单缺少 installer 地址');
       let setupUrl;
-      try { setupUrl = new NodeURL(String(feed.setupUrl), cfg.feedUrl).toString(); } catch (e) { throw new Error('更新清单的 installer 地址无效'); }
+      try { setupUrl = new NodeURL(String(feed.setupUrl), usedUrl).toString(); } catch (e) { throw new Error('更新清单的 installer 地址无效'); }
       UC.available = { version: feed.version, notes: feed.notes || '', setupUrl: setupUrl, sha256: String(feed.sha256).toLowerCase(), size: Number(feed.size) || 0, releasedAt: feed.releasedAt || '' };
       UC.downloaded = 0;
       UC.total = Number(feed.size) || 0;
