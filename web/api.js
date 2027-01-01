@@ -250,6 +250,8 @@ const state = {
   ranking: '',
   lastBrowsePath: '',
   lastStoreDetail: null,
+  lastFavoritesDetail: null,
+  pendingTabOrigin: '',
   pendingDetailScroll: null,
   libraryLoaded: false,
   browse: { cat: '5', q: '', ranking: '', page: 1, list: [], total: 0, pageSize: 24, parentList: [], loading: false, loadingMore: false, error: '', token: 0, loadedKey: '' },

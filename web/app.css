@@ -2232,3 +2232,20 @@ body.gamepad-mode .gp-ctx-hint { display: inline-flex; }
   .lightbox-thumb { width: 136px; height: 77px; }
   .lightbox-thumbs { max-width: min(92vw, 1500px); gap: 12px; margin-top: 14px; }
 }
+
+/* ---------- v2.2.0 favorites ---------- */
+.icon-btn.favorites-btn.active { color: #ffd166; }
+.btn.fav-btn.active { color: #ffd166; border-color: rgba(255, 209, 102, 0.55); background: rgba(255, 209, 102, 0.12); }
+.btn.fav-btn .ico { transition: fill 0.15s ease, stroke 0.15s ease; }
+.btn.fav-btn.active .ico { fill: #ffd166; stroke: #ffd166; }
+.fav-row { grid-template-columns: minmax(0, 1fr) 104px auto; }
+.fav-open { display: flex; align-items: center; gap: 13px; min-width: 0; padding: 0; margin: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; border-radius: 9px; }
+.fav-open:hover .task-title { color: #fff; }
+.fav-open .task-main { display: block; flex: 1; min-width: 0; }
+.fav-open .task-title, .fav-open .task-sub { display: block; }
+.fav-open:focus-visible { outline: 2px solid var(--accent-bright); outline-offset: 3px; }
+.fav-open .task-thumb img { transition: transform 0.2s ease; }
+.fav-open:hover .task-thumb img { transform: scale(1.05); }
+.fav-remove { color: #ffd166; }
+.fav-remove:hover { color: #ffd166; background: rgba(255, 209, 102, 0.12); }
+.fav-remove .ico { fill: #ffd166; stroke: #ffd166; }

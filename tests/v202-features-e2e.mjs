@@ -235,6 +235,7 @@ async function main() {
   check('LB pages back to the video, focuses the play button, and keeps playback paused until A is pressed', atVideo.index === mediaGame.videoIndex && atVideo.kind === 'video' && atVideo.playFocused === true && atVideo.playCalls === 0 && atVideo.paused === true && atVideo.playButtonVisible === true, { atVideo, videoIndex: mediaGame.videoIndex });
   await press(BTN.A, 110, 500);
   await page.waitForFunction(() => (window.__v202PlayCalls || 0) >= 1, null, { timeout: 6000 });
+  await page.waitForTimeout(250);
   const played = await mediaState();
   check('pressing A on the focused play button starts the video (play button hides)', played.playCalls >= 1 && played.playButtonVisible === false, played);
   await page.evaluate(() => { const proto = HTMLMediaElement.prototype; if (proto.__v202OrigPlay) { proto.play = proto.__v202OrigPlay; delete proto.__v202OrigPlay; } });

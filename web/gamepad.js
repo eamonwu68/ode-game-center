@@ -274,6 +274,9 @@
     if (state.view === 'downloads') {
       return pick(Array.from(scope.querySelectorAll('.active-download-card [data-action="toggle-task"], .task-row [data-action="launch-local"], .task-row [data-action="toggle-task"]')).concat(candidates)) || candidates[0] || scope;
     }
+    if (state.view === 'favorites') {
+      return pick(Array.from(scope.querySelectorAll('.fav-row [data-action="open-game"]')).concat(candidates)) || candidates[0] || scope;
+    }
     if (state.view === 'detail') {
       return pick(Array.from(scope.querySelectorAll('.detail-actions .btn-primary')))
         || pick(Array.from(scope.querySelectorAll('.detail-actions button, .detail-actions [data-action]')))
@@ -889,6 +892,14 @@
     if (state.modal) return;
     const active = document.activeElement;
     if (active && active.closest) {
+      if (state.view === 'favorites') {
+        const favRow = active.closest('.fav-row');
+        if (favRow) {
+          const removeBtn = favRow.querySelector('[data-action="toggle-favorite"]');
+          if (removeBtn) { haptic('confirm'); removeBtn.click(); }
+          return;
+        }
+      }
       const card = active.closest('[data-game-card]');
       if (card) {
         const quick = card.querySelector('.game-quick');
@@ -953,10 +964,13 @@
       }
       return;
     }
-    const order = ['store', 'library', 'downloads'];
+    const order = ['store', 'library', 'downloads', 'favorites'];
     let current = state.view;
     if (state.view === 'browse') current = 'store';
-    if (state.view === 'detail') current = state.detail && state.detail.origin === 'library' ? 'library' : 'store';
+    if (state.view === 'detail') {
+      const origin = state.detail && state.detail.origin;
+      current = origin === 'library' ? 'library' : (origin === 'favorites' ? 'favorites' : 'store');
+    }
     let index = order.indexOf(current);
     if (index < 0) index = 0;
     const next = order[(index + dir + order.length) % order.length];
@@ -996,7 +1010,7 @@
       mapRow([{ text: 'X', cls: 'x' }], '快捷操作', '卡片快捷安装或启动；任务暂停 / 继续；键盘退格'),
       mapRow([{ text: 'Y', cls: 'y' }], '切换热度筛选', '商城与类型页在「最新 / 周热度 / 全部热度」之间循环；键盘打开时仍用于切换字符页'),
       mapRow([{ text: 'LB', cls: 'gp-pill' }, { text: 'RB', cls: 'gp-pill' }], '切换类型 / 封面', '商城与类型页切换游戏类型页面；本地库切换封面大图游戏；游戏详情页切换媒体（视频聚焦播放、图片聚焦查看大图）；其他页面按住整页滚动'),
-      mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '切换页面', '商城 · 库 · 下载；安装弹窗内切换版本；键盘切页'),
+      mapRow([{ text: 'LT', cls: 'gp-pill' }, { text: 'RT', cls: 'gp-pill' }], '切换页面', '商城 · 库 · 下载 · 收藏；安装弹窗内切换版本；键盘切页'),
       mapRow([{ text: '右摇杆', cls: 'gp-pill' }], '连续滚动', '上下滚动页面、详情或弹窗内容'),
       mapRow([{ text: '≡', cls: 'gp-pill' }], '菜单 / 设置', '打开设置与连接状态；键盘中为完成输入'),
       mapRow([{ text: '⧉', cls: 'gp-pill' }], '全屏 / 窗口', '切换无边框全屏模式与原来的窗口模式；本说明可在设置页中打开')
@@ -1371,6 +1385,14 @@
     if (view === 'downloads') {
       const items = [[A, '选择']];
       if (quick) items.push([X, quick.label]);
+      items.push([LT, RT, '切换'], [START, '设置'], [VIEW, fullLabel]);
+      return items;
+    }
+    if (view === 'favorites') {
+      const onFavRow = !!(focused && focused.closest && focused.closest('.fav-row'));
+      const onFavRemove = !!(onFavRow && focused.getAttribute && focused.getAttribute('data-action') === 'toggle-favorite');
+      const items = [[A, onFavRemove ? '取消收藏' : '查看详情']];
+      if (onFavRow && !onFavRemove) items.push([X, '取消收藏']);
       items.push([LT, RT, '切换'], [START, '设置'], [VIEW, fullLabel]);
       return items;
     }

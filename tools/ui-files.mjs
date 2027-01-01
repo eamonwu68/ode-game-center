@@ -8,7 +8,7 @@ import path from 'node:path';
 export const EPIC_FILES = [
   'app.css', 'api.js', 'app-version.js', 'playtime.js', 'views.js',
   'gamepad.js', 'update.js', 'app.js', 'legacy-bridge.js',
-  'hls.min.js', 'hls-LICENSE.txt', 'reviews.js'
+  'hls.min.js', 'hls-LICENSE.txt', 'reviews.js', 'favorites.js'
 ];
 
 export function readVersionInfo(root) {

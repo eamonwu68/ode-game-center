@@ -278,6 +278,7 @@
     if (state.view === 'store' || state.view === 'browse') html = renderBrowsePage();
     else if (state.view === 'library') html = renderLibraryPage();
     else if (state.view === 'downloads') html = renderDownloadsPage();
+    else if (state.view === 'favorites') html = renderFavoritesPage();
     else if (state.view === 'detail') html = renderDetailPage();
     else html = renderStorePage();
     el.innerHTML = html;
@@ -693,6 +694,7 @@
     if (path === '/browse') return { name: 'browse', cat: params.get('cat') || '5', q: params.get('q') || '', rank: params.get('rank') || '' };
     if (path === '/library') return { name: 'library' };
     if (path === '/downloads') return { name: 'downloads' };
+    if (path === '/favorites') return { name: 'favorites' };
     if (path === '/home' || path === '/' || path === '') return { name: 'home' };
     let m = path.match(/^\/game\/(.+)$/);
     if (m) return { name: 'game', id: decodeURIComponent(m[1]) };
@@ -701,11 +703,22 @@
     return { name: 'home' };
   }
 
-  function navigate(path) {
+  function navigate(path, options) {
     const clean = String(path || '/browse').charAt(0) === '/' ? String(path || '/browse') : '/' + path;
     if (window.location.hash === '#' + clean) {
       handleRouteChange(false);
       return;
+    }
+    /* v2.2.0: switching top-level pages (商城 / 库 / 下载 / 收藏, including
+       RT/LT and the topbar) is a hard switch, not a history step. Replace the
+       current entry so a later B/Esc/返回 inside a page can never travel to a
+       different top-level page that was only reached by RT/LT. */
+    if (options && options.replace && window.history && typeof window.history.replaceState === 'function') {
+      try {
+        window.history.replaceState(null, '', '#' + clean);
+        handleRouteChange();
+        return;
+      } catch (e) { /* fall through to a normal hash navigation */ }
     }
     state.navCount += 1;
     window.location.hash = clean;
@@ -719,18 +732,42 @@
     return /^\/browse(?:\?|$)/.test(path) ? path : '/browse';
   }
 
+  function lastFavoritesPath() {
+    if (state.lastFavoritesDetail && state.lastFavoritesDetail.path) return state.lastFavoritesDetail.path;
+    return '/favorites';
+  }
+
+  /* v2.2.0: B / Esc / the back button are page-local. They return to the list
+     page of the same domain the detail was opened from; RT/LT and topbar tabs
+     are hard switches and must never become a back destination. */
   function goBack() {
+    if (state.view === 'detail' && state.detail) {
+      const d = state.detail;
+      if (d.mode === 'local') { navigate('/library'); return; }
+      const origin = d.origin || 'store';
+      if (origin === 'favorites') {
+        state.lastFavoritesDetail = null;
+        navigate('/favorites');
+        return;
+      }
+      if (origin === 'library') { navigate('/library'); return; }
+      state.lastStoreDetail = null;
+      const listPath = String(state.lastBrowsePath || '');
+      navigate(/^\/browse(?:\?|$)/.test(listPath) ? listPath : '/browse');
+      return;
+    }
     if (state.navCount > 0) {
       state.navCount -= 1;
       window.history.back();
       return;
     }
-    const fallback = state.detail && state.detail.origin === 'library' ? '/library' : '/browse';
-    navigate(fallback);
+    navigate('/browse');
   }
 
   async function handleRouteChange() {
     const route = parseHashRoute();
+    const tabHint = state.pendingTabOrigin || '';
+    state.pendingTabOrigin = '';
     if (state.modal) {
       if (state.modal.type === 'install' && state.modal.busy) return;
       state.modal = null;
@@ -746,17 +783,19 @@
         && normalizeRanking(state.browse.ranking) === normalizeRanking(route.rank);
       if (!sameBrowse) GamepadUI.rememberBrowsePage();
     }
-    /* v2.0.4: leaving an online store detail for another big page keeps the
-       detail route and its vertical scroll, so RT/LT back to 商城 returns to
-       that game page instead of only its card in the store list. */
-    if (previousView === 'detail' && state.detail && state.detail.mode === 'online' && state.detail.origin === 'store'
-        && (route.name === 'library' || route.name === 'downloads')) {
+    /* v2.0.4 / v2.2.0: leaving an online detail for another big page keeps the
+       detail route and its vertical scroll, so RT/LT back to 商城 (or 收藏)
+       returns to that game page instead of only its card in the list. */
+    if (previousView === 'detail' && state.detail && state.detail.mode === 'online'
+        && (route.name === 'library' || route.name === 'downloads' || route.name === 'favorites' || route.name === 'browse' || route.name === 'store')) {
       const mainNow = document.getElementById('main');
-      state.lastStoreDetail = {
+      const detailMemory = {
         id: String(state.detail.id),
         path: '/game/' + encodeURIComponent(String(state.detail.id)),
         scrollTop: mainNow ? mainNow.scrollTop : 0
       };
+      if (state.detail.origin === 'store' && route.name !== 'browse' && route.name !== 'store') state.lastStoreDetail = detailMemory;
+      if (state.detail.origin === 'favorites' && route.name !== 'favorites') state.lastFavoritesDetail = detailMemory;
     }
     if (route.name === 'browse') state.lastStoreDetail = null;
     if (route.name === 'home') {
@@ -824,17 +863,39 @@
       requestDownloadsSync();
       return;
     }
+    if (route.name === 'favorites') {
+      state.view = 'favorites';
+      state.lastFavoritesDetail = null;
+      renderMain({ resetScroll: true });
+      refreshAppStore();
+      return;
+    }
     if (route.name === 'game') {
+      const prev = previousView;
+      /* A tab switch (RT/LT or topbar icon) is the only way to jump from one
+         online detail to another tab's remembered detail. The hint tells the
+         two tab memories apart when both point at the same game id. */
+      const fromStoreTab = tabHint ? tabHint === 'store' : (prev === 'library' || prev === 'downloads');
+      const fromFavoritesTab = tabHint ? tabHint === 'favorites' : (prev === 'library' || prev === 'downloads');
       const returnStoreDetail = !!(state.lastStoreDetail && String(state.lastStoreDetail.id) === String(route.id)
-        && (previousView === 'library' || previousView === 'downloads'));
+        && fromStoreTab);
+      const returnFavoritesDetail = !!(state.lastFavoritesDetail && String(state.lastFavoritesDetail.id) === String(route.id)
+        && fromFavoritesTab && !returnStoreDetail);
       if (returnStoreDetail) {
         state.detailOrigin = 'store';
         state.pendingDetailScroll = { id: String(route.id), scrollTop: Number(state.lastStoreDetail.scrollTop) || 0 };
+      } else if (returnFavoritesDetail) {
+        state.detailOrigin = 'favorites';
+        state.pendingDetailScroll = { id: String(route.id), scrollTop: Number(state.lastFavoritesDetail.scrollTop) || 0 };
       } else {
         state.pendingDetailScroll = null;
-        if (previousView === 'library') state.detailOrigin = 'library';
-        else if (previousView === 'store' || previousView === 'browse') state.detailOrigin = 'store';
-        if (state.lastStoreDetail && String(state.lastStoreDetail.id) !== String(route.id)) state.lastStoreDetail = null;
+        if (prev === 'library') state.detailOrigin = 'library';
+        else if (prev === 'store' || prev === 'browse') state.detailOrigin = 'store';
+        else if (prev === 'favorites') state.detailOrigin = 'favorites';
+        /* Opening a new game from a list replaces that tab's remembered
+           detail; the other tab keeps its own memory untouched. */
+        if (prev === 'store' || prev === 'browse') state.lastStoreDetail = null;
+        if (prev === 'favorites') state.lastFavoritesDetail = null;
       }
       state.view = 'detail';
       loadGameRoute(route.id, state.detailOrigin || 'store');
@@ -1390,10 +1451,11 @@
     const d = backup && backup.data || {};
     const pg = d.playtime && d.playtime.games && typeof d.playtime.games === 'object' ? d.playtime.games : {};
     const rv = d.reviews && d.reviews.games && typeof d.reviews.games === 'object' ? d.reviews.games : {};
+    const fv = d.favorites && d.favorites.games && typeof d.favorites.games === 'object' ? d.favorites.games : {};
     const gp = d.gamePrefs && d.gamePrefs.games && typeof d.gamePrefs.games === 'object' ? d.gamePrefs.games : {};
     let seconds = 0;
     Object.keys(pg).forEach(function (k) { seconds += Math.max(0, Number(pg[k] && pg[k].totalSeconds) || 0); });
-    return { playtimeGames: Object.keys(pg).length, playtimeSeconds: seconds, reviews: Object.keys(rv).length, gameOptions: Object.keys(gp).length, searchHistory: Array.isArray(d.searchHistory) ? d.searchHistory.length : 0 };
+    return { playtimeGames: Object.keys(pg).length, playtimeSeconds: seconds, reviews: Object.keys(rv).length, favorites: Object.keys(fv).length, gameOptions: Object.keys(gp).length, searchHistory: Array.isArray(d.searchHistory) ? d.searchHistory.length : 0 };
   }
 
   async function collectBackupData() {
@@ -1408,6 +1470,11 @@
     if (!reviews || typeof reviews !== 'object' || !reviews.games) {
       reviews = { version: 1, games: window.ReviewStore ? ReviewStore.all() : {} };
     }
+    /* v2.2.0: favorites live next to the other local app data. */
+    let favorites = readJsonFileSafe(nodePath.join(dir, 'epic-ode-favorites.json'));
+    if (!favorites || typeof favorites !== 'object' || !favorites.games) {
+      favorites = { version: 1, games: window.FavoriteStore ? FavoriteStore.all() : {} };
+    }
     const gamePrefs = state.gamePrefs && state.gamePrefs.games ? state.gamePrefs : { version: 1, games: {} };
     let prefs = {};
     let history = [];
@@ -1418,7 +1485,7 @@
       format: 'ode-game-center-local-backup', version: 1, app: 'ODE Game Center',
       appVersion: (window.__ODE_GC_VERSION__ || {}).version || '',
       exportedAt: new Date().toISOString(),
-      data: { playtime: { version: 1, games: playtime.games || {}, activeSessions: Array.isArray(playtime.activeSessions) ? playtime.activeSessions : [] }, reviews: { version: 1, games: reviews.games || {} }, uiPrefs: uiPrefs || {}, gamePrefs: cleanGamePrefs(gamePrefs), prefs: prefs, searchHistory: history }
+      data: { playtime: { version: 1, games: playtime.games || {}, activeSessions: Array.isArray(playtime.activeSessions) ? playtime.activeSessions : [] }, reviews: { version: 1, games: reviews.games || {} }, favorites: { version: 1, games: favorites.games || {} }, uiPrefs: uiPrefs || {}, gamePrefs: cleanGamePrefs(gamePrefs), prefs: prefs, searchHistory: history }
     };
   }
 
@@ -1439,7 +1506,7 @@
       catch (e) { showToast('无法打开保存对话框：' + String(e && e.message || e), 'error', 3600); return; }
       if (!res || res.canceled || !res.filePath) return;
       const out = await exportLocalBackupTo(res.filePath);
-      showToast('已导出本地备份：' + nodePath.basename(out.path) + '（' + out.counts.playtimeGames + ' 款游玩记录，' + out.counts.reviews + ' 条评价）', 'success', 5200);
+      showToast('已导出本地备份：' + nodePath.basename(out.path) + '（' + out.counts.playtimeGames + ' 款游玩记录，' + out.counts.reviews + ' 条评价，' + out.counts.favorites + ' 款收藏）', 'success', 5200);
     } catch (e) { showToast('导出失败：' + String(e && e.message || e), 'error', 4200); }
   }
 
@@ -1459,10 +1526,28 @@
       const e = d.reviews.games[key] || {}; const rating = Math.max(0, Math.min(5, Math.round(Number(e.rating) || 0))); const review = String(e.review == null ? '' : e.review).slice(0, 1000);
       if (rating || review.trim()) cleanRv.games[key] = { key: key, title: String(e.title || '').slice(0, 200), rating: rating, review: review, updatedAt: Number(e.updatedAt) || 0 };
     });
+    /* Old backups have no favorites section: keep the local favorites untouched
+       in that case instead of wiping them. */
+    let cleanFv = null;
+    if (d.favorites && typeof d.favorites === 'object' && d.favorites.games && typeof d.favorites.games === 'object') {
+      cleanFv = { version: 1, games: {} };
+      Object.keys(d.favorites.games).forEach(function (key) {
+        if (!isSafeDataKey(key)) return;
+        const e = d.favorites.games[key] || {};
+        const title = String(e.title == null ? '' : e.title).trim().slice(0, 200);
+        if (!title) return;
+        cleanFv.games[key] = {
+          id: String(e.id == null ? key : e.id).slice(0, 80), title: title,
+          image: String(e.image == null ? '' : e.image).trim().slice(0, 1000),
+          category: String(e.category == null ? '' : e.category).trim().slice(0, 120),
+          addedAt: Math.max(0, Number(e.addedAt) || 0)
+        };
+      });
+    }
     const cleanPrefs = (d.prefs && typeof d.prefs === 'object') ? { installPath: String(d.prefs.installPath || ''), downloadPath: String(d.prefs.downloadPath || ''), removeInstaller: d.prefs.removeInstaller !== false, createShortcut: d.prefs.createShortcut !== false } : null;
     const history = Array.isArray(d.searchHistory) ? d.searchHistory.filter(function (s) { return typeof s === 'string'; }).slice(0, 8) : [];
     const ui = (d.uiPrefs && typeof d.uiPrefs === 'object') ? { onboardingSeen: d.uiPrefs.onboardingSeen === true } : {};
-    return { format: raw.format, version: 1, exportedAt: String(raw.exportedAt || ''), data: { playtime: cleanPt, reviews: cleanRv, gamePrefs: cleanGamePrefs(d.gamePrefs), prefs: cleanPrefs, searchHistory: history, uiPrefs: ui } };
+    return { format: raw.format, version: 1, exportedAt: String(raw.exportedAt || ''), data: { playtime: cleanPt, reviews: cleanRv, favorites: cleanFv, gamePrefs: cleanGamePrefs(d.gamePrefs), prefs: cleanPrefs, searchHistory: history, uiPrefs: ui } };
   }
 
   async function stageImportBackupFrom(filePath) {
@@ -1499,6 +1584,7 @@
       const data = backup.data;
       if (window.PlaytimeTracker && typeof PlaytimeTracker.replaceData === 'function') PlaytimeTracker.replaceData(data.playtime);
       if (window.ReviewStore && typeof ReviewStore.importData === 'function') ReviewStore.importData(data.reviews);
+      if (window.FavoriteStore && typeof FavoriteStore.importData === 'function' && data.favorites) FavoriteStore.importData(data.favorites);
       state.gamePrefs = cleanGamePrefs(data.gamePrefs);
       saveGamePrefs();
       if (data.prefs) {
@@ -1522,9 +1608,9 @@
       renderModal();
       updateTopbarView();
       updateDock();
-      if (state.view === 'detail' || state.view === 'library' || state.view === 'downloads') renderMain({ keepScroll: true });
+      if (state.view === 'detail' || state.view === 'library' || state.view === 'downloads' || state.view === 'favorites') renderMain({ keepScroll: true });
       const counts = backupCounts(backup);
-      showToast('本地数据已恢复：' + counts.playtimeGames + ' 款游玩记录，' + counts.reviews + ' 条评价，' + counts.gameOptions + ' 项游戏选项', 'success', 4600);
+      showToast('本地数据已恢复：' + counts.playtimeGames + ' 款游玩记录，' + counts.reviews + ' 条评价，' + counts.favorites + ' 款收藏，' + counts.gameOptions + ' 项游戏选项', 'success', 4600);
     } catch (e) {
       m.busy = false; m.error = '恢复失败：' + String(e && e.message || e);
       renderModal();
@@ -1600,6 +1686,22 @@
     navigate('/local/' + encodeURIComponent(String(localId)));
   }
 
+  /* v2.2.0: a small display snapshot kept in the favorites file, so the
+     收藏 page renders even before any store request finishes. */
+  function favoriteEntryFor(game) {
+    if (!game) return null;
+    const id = game.id == null ? '' : String(game.id);
+    const title = cleanInline(game.post_title || game.title || '');
+    if (!id || !title) return null;
+    return {
+      id: id,
+      title: title,
+      image: gameVisual(game) || '',
+      category: cleanInline(game.categories || game.category || ''),
+      addedAt: Date.now()
+    };
+  }
+
   function retryDetail() {
     const d = state.detail;
     if (d.mode === 'local') loadLocalRoute(d.localId);
@@ -1669,7 +1771,7 @@
       }
     } else if (state.view === 'detail' && (state.detail.mode === 'local' || (state.detail.mode === 'online' && !state.detail.loading))) {
       renderMain({ keepScroll: true });
-    } else if (state.view === 'downloads') {
+    } else if (state.view === 'downloads' || state.view === 'favorites') {
       renderMain({ keepScroll: true });
     }
   }
@@ -1820,7 +1922,7 @@
     updateTopbarView();
     updateDock();
     updateCardStates();
-    if (state.view === 'downloads' && !state.modal) {
+    if ((state.view === 'downloads' || state.view === 'favorites') && !state.modal) {
       renderMain({ keepScroll: true });
     } else if (state.view === 'detail' && state.detail.mode === 'online' && structural && !state.modal) {
       renderMain({ keepScroll: true });
@@ -2418,16 +2520,49 @@
     if (!action || action === 'noop') return;
     if (action === 'nav') {
       const nav = actionEl.getAttribute('data-nav');
-      if (nav === 'library') navigate('/library');
-      else if (nav === 'downloads') navigate('/downloads');
-      else if (state.view === 'browse' || state.view === 'store') navigate('/browse');
+      /* v2.2.0: top-level pages are hard switches (replace history). */
+      if (nav === 'library') navigate('/library', { replace: true });
+      else if (nav === 'downloads') navigate('/downloads', { replace: true });
+      else if (nav === 'favorites') {
+        if (state.view === 'detail' && state.detail && state.detail.mode === 'online' && state.detail.origin === 'favorites') {
+          state.lastFavoritesDetail = null;
+          navigate('/favorites', { replace: true });
+        } else {
+          state.pendingTabOrigin = 'favorites';
+          navigate(lastFavoritesPath(), { replace: true });
+        }
+      }
+      else if (state.view === 'browse' || state.view === 'store') navigate('/browse', { replace: true });
       else if (state.view === 'detail' && state.detail && state.detail.mode === 'online' && state.detail.origin === 'store') {
         state.lastStoreDetail = null;
         const listPath = String(state.lastBrowsePath || '');
-        navigate(/^\/browse(?:\?|$)/.test(listPath) ? listPath : '/browse');
+        navigate(/^\/browse(?:\?|$)/.test(listPath) ? listPath : '/browse', { replace: true });
       }
-      else navigate(lastStorePath());
-    } else if (action === 'nav-home') navigate(defaultHomePath());
+      else {
+        state.pendingTabOrigin = 'store';
+        navigate(lastStorePath(), { replace: true });
+      }
+    } else if (action === 'nav-home') navigate(defaultHomePath(), { replace: true });
+    else if (action === 'toggle-favorite') {
+      const id = String(actionEl.getAttribute('data-id') || '');
+      if (!id || !window.FavoriteStore) return;
+      let game = null;
+      if (state.view === 'detail' && state.detail && state.detail.mode === 'online' && String(state.detail.id) === id) game = state.detail.game;
+      if (!game) game = findGame(id);
+      const entry = game ? favoriteEntryFor(game) : null;
+      if (FavoriteStore.has(id)) {
+        if (!FavoriteStore.remove(id)) { showToast('取消收藏失败', 'error', 2600); return; }
+        showToast('已取消收藏', 'info', 1800);
+      } else if (entry) {
+        if (!FavoriteStore.add(entry)) { showToast('收藏失败', 'error', 2600); return; }
+        showToast('已加入收藏', 'success', 1800);
+      } else {
+        showToast('找不到这款游戏的收藏信息', 'error', 2600);
+        return;
+      }
+      updateTopbarView();
+      if (state.view === 'detail' || state.view === 'favorites') renderMain({ keepScroll: true });
+    }
     else if (action === 'toggle-global-search') toggleGlobalSearch();
     else if (action === 'toggle-library-search') toggleLibrarySearch();
     else if (action === 'rate-task') rateTaskFromEl(actionEl);
@@ -2752,7 +2887,7 @@
     });
     const refreshAfterBackground = function () {
       if (!initialized || state.modal || document.hidden) return;
-      if (state.view === 'library' || state.view === 'detail' || state.view === 'downloads') {
+      if (state.view === 'library' || state.view === 'detail' || state.view === 'downloads' || state.view === 'favorites') {
         refreshLibraryHealth();
         const active = document.activeElement;
         if (state.view === 'library' && active && active.id === 'library-search') updateLibraryGridOnly();
@@ -2815,7 +2950,7 @@
         const active = document.activeElement;
         if (active && active.id === 'library-search') updateLibraryGridOnly();
         else renderMain({ keepScroll: true });
-      } else if (state.view === 'downloads' && !state.modal) {
+      } else if ((state.view === 'downloads' || state.view === 'favorites') && !state.modal) {
         renderMain({ keepScroll: true });
       } else if (state.view === 'detail' && !state.modal) {
         renderMain({ keepScroll: true });

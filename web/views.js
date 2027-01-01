@@ -7,6 +7,7 @@ function gameVisual(game) {
 
 function activeNavRoute() {
   if (state.view === 'store' || state.view === 'browse') return 'store';
+  if (state.view === 'favorites') return 'favorites';
   if (state.view === 'detail') return state.detail && state.detail.origin === 'library' ? 'library' : (state.detail && state.detail.origin || 'store');
   return state.view;
 }
@@ -42,6 +43,9 @@ function buildTopbarShell() {
       '<button type="button" class="icon-btn downloads-btn" id="top-downloads-btn" data-action="nav" data-nav="downloads" title="下载">' +
         icon('download', 19) + '<span id="top-download-badge" class="icon-badge" hidden>0</span>' +
       '</button>' +
+      '<button type="button" class="icon-btn favorites-btn" id="top-favorites-btn" data-action="nav" data-nav="favorites" title="收藏" aria-label="收藏">' +
+        icon('star', 19) + '<span id="top-favorites-badge" class="icon-badge" hidden>0</span>' +
+      '</button>' +
       '<button type="button" class="icon-btn" data-action="open-settings" title="设置">' + icon('settings', 19) + '</button>' +
       '<span class="topbar-sep"></span>' +
       '<div class="win-controls">' +
@@ -75,6 +79,16 @@ function updateTopbarView() {
   }
   const dlBtn = document.getElementById('top-downloads-btn');
   if (dlBtn) dlBtn.classList.toggle('active', state.view === 'downloads' || ongoingTasks.length > 0);
+  const favorites = window.FavoriteStore && typeof FavoriteStore.list === 'function' ? FavoriteStore.list() : [];
+  const favBadge = document.getElementById('top-favorites-badge');
+  if (favBadge) {
+    favBadge.hidden = favorites.length === 0;
+    favBadge.textContent = String(favorites.length);
+  }
+  const favBtn = document.getElementById('top-favorites-btn');
+  if (favBtn) {
+    favBtn.classList.toggle('active', state.view === 'favorites' || (state.view === 'detail' && state.detail && state.detail.origin === 'favorites'));
+  }
   const winBtn = document.getElementById('win-max-btn');
   if (winBtn) {
     winBtn.innerHTML = icon(state.windowMaximized ? 'restore' : 'maximize', 14);
@@ -581,6 +595,66 @@ function renderDownloadsSide() {
   '</aside>';
 }
 
+/* ---------- favorites (v2.2.0) ---------- */
+function renderFavoriteRow(entry) {
+  const id = String(entry.id);
+  const title = displayTitle(entry.title || '');
+  const game = { id: entry.id, post_title: entry.title, thumbnail_img: entry.image, categories: entry.category };
+  const installed = installedForGame(game);
+  const task = activeTaskForGame(game);
+  const img = imageUrl(entry.image);
+  const added = formatDate(Number(entry.addedAt), true);
+  const meta = [cleanInline(entry.category || ''), added ? '收藏于 ' + added : ''].filter(Boolean).map(esc).join(' · ');
+  let stateHtml;
+  if (installed) stateHtml = '<span class="task-state done"><i class="dot"></i>已安装</span>';
+  else if (task) stateHtml = '<span class="task-state active"><i class="dot blue"></i>安装中</span>';
+  else stateHtml = '<span class="task-state"><i class="dot muted"></i>未安装</span>';
+  return '<div class="task-row fav-row" data-favorite-id="' + esc(id) + '">' +
+    '<button type="button" class="fav-open" data-action="open-game" data-id="' + esc(id) + '" title="' + esc(title) + ' · 查看详情">' +
+      '<span class="task-thumb">' + (img ? '<img src="' + esc(img) + '" alt="" decoding="async" draggable="false">' : icon('star', 22)) + '</span>' +
+      '<span class="task-main"><span class="task-title">' + esc(title) + '</span><span class="task-sub">' + meta + '</span></span>' +
+    '</button>' +
+    stateHtml +
+    '<div class="task-actions">' +
+      '<button type="button" class="btn btn-secondary btn-small" data-action="open-game" data-id="' + esc(id) + '">查看详情</button>' +
+      '<button type="button" class="icon-btn fav-remove" data-action="toggle-favorite" data-id="' + esc(id) + '" title="取消收藏" aria-label="取消收藏">' + icon('star', 16) + '</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderFavoritesSide() {
+  const count = window.FavoriteStore && typeof FavoriteStore.list === 'function' ? FavoriteStore.list().length : 0;
+  return '<aside class="downloads-side favorites-side">' +
+    '<div class="side-card"><h3>收藏</h3>' +
+      '<div class="side-note">在游戏详情页点击「收藏」，喜欢的游戏就会出现在这里。收藏只保存在本机，升级或卸载不会清除，本地数据备份会一并导出。</div>' +
+      '<div class="status-line" style="margin-top:13px"><i class="dot"></i><span>已收藏</span><span>' + count + ' 款</span></div>' +
+      '<div class="status-line"><i class="dot muted"></i><span>排序</span><span>最近收藏优先</span></div>' +
+    '</div>' +
+    '<div class="side-card"><h3>操作</h3><div class="side-links">' +
+      '<button type="button" class="link-btn" data-action="nav" data-nav="store">' + icon('store', 14) + '去商城逛逛</button>' +
+      '<button type="button" class="link-btn" data-action="nav" data-nav="downloads">' + icon('download', 14) + '查看下载</button>' +
+    '</div></div>' +
+  '</aside>';
+}
+
+function renderFavoritesPage() {
+  const items = window.FavoriteStore && typeof FavoriteStore.list === 'function' ? FavoriteStore.list() : [];
+  const listHtml = items.length
+    ? '<div class="task-list fav-list">' + items.map(renderFavoriteRow).join('') + '</div>'
+    : renderEmptyState('star', '还没有收藏', '在游戏详情页点击「收藏」按钮，喜欢的游戏就会出现在这里。',
+        '<button type="button" class="btn btn-primary" data-action="nav" data-nav="store">前往商城</button>');
+  return '<div class="downloads-page favorites-page">' +
+    '<div class="view-head"><div class="browse-title-row"><h1>收藏</h1></div><p>把喜欢的游戏收藏起来，随时回到它们的详情页。</p></div>' +
+    '<div class="downloads-layout">' +
+      '<div class="downloads-main">' +
+        '<div class="dl-section-label"><h2>我收藏的游戏</h2><span>' + items.length + '</span></div>' +
+        listHtml +
+      '</div>' +
+      renderFavoritesSide() +
+    '</div>' +
+  '</div>';
+}
+
 function renderDownloadsPage() {
   const tasks = state.downloads.tasks || [];
   const active = [];
@@ -689,20 +763,31 @@ function renderRequirementCard(title, raw) {
   }).join('') + '</dl></div>';
 }
 
+/* v2.2.0: favorite toggle sits at the right end of the detail action row. */
+function renderDetailFavoriteButton(game) {
+  const id = game && game.id != null ? String(game.id) : '';
+  if (!id) return '';
+  const fav = !!(window.FavoriteStore && FavoriteStore.has(id));
+  return '<button type="button" class="btn btn-glass btn-lg fav-btn' + (fav ? ' active' : '') + '" data-action="toggle-favorite" data-id="' + esc(id) + '" aria-pressed="' + (fav ? 'true' : 'false') + '" title="' + (fav ? '取消收藏' : '收藏这款游戏') + '">' +
+    icon('star', 17) + '<span>' + (fav ? '已收藏' : '收藏') + '</span></button>';
+}
+
 function renderDetailActions(game, installed, activeTask, packagesLoaded, packages) {
+  let html = '';
   if (activeTask) {
     const stats = taskStats(activeTask);
-    return '<button type="button" class="btn btn-primary btn-lg" data-action="nav" data-nav="downloads">' + icon('download', 17) + '安装中 · ' + Math.floor(stats.progress) + '%</button>' +
+    html = '<button type="button" class="btn btn-primary btn-lg" data-action="nav" data-nav="downloads">' + icon('download', 17) + '安装中 · ' + Math.floor(stats.progress) + '%</button>' +
       '<button type="button" class="btn btn-glass btn-lg" data-action="open-task-folder" data-task-id="' + esc(activeTask.id) + '">' + icon('folder', 16) + '安装位置</button>';
-  }
-  if (installed) {
-    return '<button type="button" class="btn btn-primary btn-lg" data-action="launch-local" data-local-id="' + esc(installed.id) + '">' + icon('play', 17) + '启动游戏</button>' +
+  } else if (installed) {
+    html = '<button type="button" class="btn btn-primary btn-lg" data-action="launch-local" data-local-id="' + esc(installed.id) + '">' + icon('play', 17) + '启动游戏</button>' +
       '<button type="button" class="btn btn-glass" data-action="open-local-folder" data-local-id="' + esc(installed.id) + '">' + icon('folder', 16) + '打开文件夹</button>' +
       '<button type="button" class="btn btn-glass" data-action="open-install" data-id="' + esc(game.id) + '">' + icon('layers', 16) + '安装其他版本</button>';
+  } else {
+    const none = packagesLoaded && (!packages || !packages.length);
+    html = '<button type="button" class="btn btn-primary btn-lg" data-action="' + (none ? 'noop' : 'open-install') + '" data-id="' + esc(game.id) + '"' + (none ? ' disabled' : '') + '>' + icon('download', 17) + (none ? '暂无可安装版本' : '安装游戏') + '</button>' +
+      (packagesLoaded && packages && packages.length ? '<button type="button" class="btn btn-glass btn-lg" data-action="scroll-packages">' + icon('package', 16) + '查看 ' + packages.length + ' 个安装包</button>' : '');
   }
-  const none = packagesLoaded && (!packages || !packages.length);
-  return '<button type="button" class="btn btn-primary btn-lg" data-action="' + (none ? 'noop' : 'open-install') + '" data-id="' + esc(game.id) + '"' + (none ? ' disabled' : '') + '>' + icon('download', 17) + (none ? '暂无可安装版本' : '安装游戏') + '</button>' +
-    (packagesLoaded && packages && packages.length ? '<button type="button" class="btn btn-glass btn-lg" data-action="scroll-packages">' + icon('package', 16) + '查看 ' + packages.length + ' 个安装包</button>' : '');
+  return html + renderDetailFavoriteButton(game);
 }
 
 function renderPackageRow(game, pkg) {
@@ -1206,7 +1291,7 @@ function renderSettingsModalHtml(m) {
         '</div>' +
       '</div>' +
       '<div class="settings-group"><h3>本地数据备份</h3>' +
-        '<div class="settings-about">导出一份 JSON 备份，可在重装或换电脑后恢复本机的游玩时间、评分评价、搜索历史、启动参数、快捷方式路径与偏好设置。</div>' +
+        '<div class="settings-about">导出一份 JSON 备份，可在重装或换电脑后恢复本机的游玩时间、评分评价、收藏、搜索历史、启动参数、快捷方式路径与偏好设置。</div>' +
         '<div class="settings-actions" style="margin-top:12px">' +
           '<button type="button" class="btn btn-secondary btn-small" data-action="export-local-backup">' + icon('download', 14) + '导出备份</button>' +
           '<button type="button" class="btn btn-secondary btn-small" data-action="import-local-backup">' + icon('refresh', 14) + '导入备份</button>' +
@@ -1384,9 +1469,10 @@ function renderBackupImportModalHtml(m) {
     '<div class="modal-body"><div class="backup-preview-grid">' +
       '<div class="backup-preview-tile"><small>游玩记录</small><b>' + (p.playtimeGames || 0) + ' 款</b><span>' + esc(window.PlaytimeTracker ? PlaytimeTracker.formatDuration(p.playtimeSeconds || 0) : ((p.playtimeSeconds || 0) + ' 秒')) + '</span></div>' +
       '<div class="backup-preview-tile"><small>评分评价</small><b>' + (p.reviews || 0) + ' 条</b></div>' +
+      '<div class="backup-preview-tile"><small>收藏</small><b>' + (p.favorites || 0) + ' 款</b></div>' +
       '<div class="backup-preview-tile"><small>游戏选项</small><b>' + (p.gameOptions || 0) + ' 项</b></div>' +
       '<div class="backup-preview-tile"><small>搜索历史</small><b>' + (p.searchHistory || 0) + ' 条</b></div>' +
-    '</div><div class="uninstall-after"><b>将覆盖本机当前的游玩时间、评分评价、启动参数、快捷方式路径及偏好设置。</b><br>不会修改 ODE 账号/网盘登录、已安装游戏文件、本地游戏库记录、下载任务或存档。导入后如正在统计游戏，会自动重新检测进程。</div>' +
+    '</div><div class="uninstall-after"><b>将覆盖本机当前的游玩时间、评分评价、收藏、启动参数、快捷方式路径及偏好设置。</b><br>不会修改 ODE 账号/网盘登录、已安装游戏文件、本地游戏库记录、下载任务或存档。导入后如正在统计游戏，会自动重新检测进程。</div>' +
       (m.error ? '<div class="inline-alert error">' + icon('alert', 16) + '<div>' + esc(m.error) + '</div></div>' : '') +
     '</div><div class="modal-foot"><div class="foot-note"></div><div class="actions">' +
       '<button type="button" class="btn btn-secondary" id="import-backup-cancel" data-action="close-modal"' + (busy ? ' disabled' : '') + '>取消</button>' +

@@ -40,7 +40,7 @@ $env:ODE_TEST_USERDATA = 'E:/GameTools/epic-ode-dev/userdata'
 
 `v110-features-e2e.mjs` 会实际进入 2560×1440 无边框全屏数秒（按显示器自动适配；退出时恢复窗口位置），不会修改游戏库/账号/评价数据；通过 `WM_GETICON` 读取窗口图标并与 exe 图标对比；需要至少 2 个本地游戏与联网访问商城/在线详情图库。它会把截图与提取的窗口图标写入本地忽略的 `screenshots/` 目录。所有测试仅针对隔离的 `ODE_RUNTIME_EXE` / `ODE_TEST_USERDATA`，不要指向真实 profile；测试结束后清理 `verification/` 之外的临时 fixture。
 
-`v111-features-e2e.mjs` 覆盖 v1.11–v1.13 的统一商城/全部游戏首页、**页面标题位于类型卡下方并与热度筛选同一行**、**v1.13 肩键/扳机对调后的完整导航**、**类型页选中目标/滚动位置记忆**、全屏下 B 返回不退出、Y 热度筛选、View 全屏切换、手柄上下文按键提示与设置中的手柄按键说明，以及在线详情右栏安装包；需要至少 2 个本地游戏、联网访问全部游戏/在线详情，并使用脚本内置的注入式标准 Xbox 手柄。v1.13 起：LB/RB 切换类型页与本地库封面、在其他非详情页面按住整页滚动；v2.0.2 起游戏详情页 LB/RB 改为翻页媒体；LT/RT 切换页面（商城 · 库 · 下载）、安装弹窗版本、灯箱图片与虚拟键盘字符页；测试还校验上下文键帽位置（顶栏 LT/RT、类型行 LB/RB、热度旁 Y）及帮助浮层文案。全屏退出只使用 View/F11/标题栏按钮（Esc/B 是正常返回）。v110/v19-lightbox-store 已适配统一商城路由（`/browse`）；`v18-ui-fixes-e2e.mjs` 和完整版 `gamepad-e2e.mjs` 仍断言 v1.10 及之前的旧交互（商城主页、Y 搜索、View 打开说明、LB/RB 切页），仅保留作历史参考。
+`v111-features-e2e.mjs` 覆盖 v1.11–v1.13 的统一商城/全部游戏首页、**页面标题位于类型卡下方并与热度筛选同一行**、**v1.13 肩键/扳机对调后的完整导航**、**类型页选中目标/滚动位置记忆**、全屏下 B 返回不退出、Y 热度筛选、View 全屏切换、手柄上下文按键提示与设置中的手柄按键说明，以及在线详情右栏安装包；需要至少 2 个本地游戏、联网访问全部游戏/在线详情，并使用脚本内置的注入式标准 Xbox 手柄。v1.13 起：LB/RB 切换类型页与本地库封面、在其他非详情页面按住整页滚动；v2.0.2 起游戏详情页 LB/RB 改为翻页媒体；LT/RT 切换页面（商城 · 库 · 下载 · 收藏，v2.2.0 加入收藏）、安装弹窗版本、灯箱图片与虚拟键盘字符页；测试还校验上下文键帽位置（顶栏 LT/RT、类型行 LB/RB、热度旁 Y）及帮助浮层文案。全屏退出只使用 View/F11/标题栏按钮（Esc/B 是正常返回）。v110/v19-lightbox-store 已适配统一商城路由（`/browse`）；`v18-ui-fixes-e2e.mjs` 和完整版 `gamepad-e2e.mjs` 仍断言 v1.10 及之前的旧交互（商城主页、Y 搜索、View 打开说明、LB/RB 切页），仅保留作历史参考。
 
 `v114-launch-fullscreen-e2e.mjs` 覆盖 `--fullscreen` 冷启动/已运行二次实例进入无边框全屏、F11 退出与重复启动只聚焦；只使用隔离运行时与隔离 profile。
 
@@ -53,6 +53,8 @@ $env:ODE_TEST_USERDATA = 'E:/GameTools/epic-ode-dev/userdata'
 `v204-features-e2e.mjs` 覆盖 v2.0.4：商城类型/排序页选中卡片并滚动 → A 进入详情 → 把详情页滚动 520px → RT→库→LT 回商城，必须回到同一游戏详情页且滚动为 520px；再验证从库点顶栏「商城」也回到该详情页；在详情页点「商城」则回到列表并保留原卡片与列表滚动。使用注入式 Xbox 手柄，不改动真实数据。
 
 `v210-features-e2e.mjs` 覆盖 v2.1.0：在 2560×1440 全屏下验证在线详情媒体框的舞台严格保持 16:9、占满媒体框内宽且右侧无大块空白，媒体框边框/缩略图/切换箭头随宽屏规则放大，16:9 截图铺满舞台；验证全屏窗口在持有焦点时置顶、启动本地游戏进程后主动取消置顶且仍保持全屏、失焦时取消置顶、回焦后恢复置顶。该用例把隔离 profile 的数据库与少量本地 JSON 复制到一次性目录 `E:/GameTools/v210-userdata`，在其中注入一条指向临时 `E:/GameTools/v210-fixture/V210Probe.exe`（`cmd.exe` 副本）的 `localStore` 记录；不会触碰真实 profile 或真实游戏，结束时结束假游戏进程并删除临时目录。
+
+`v220-features-e2e.mjs` 覆盖 v2.2.0：在线详情页操作区最右侧的收藏按钮（在安装游戏/查看安装包右侧、同一行）点击后星标填充且顶栏角标为 1；收藏写入隔离 profile 的 `epic-ode-favorites.json`（标题/封面/类型快照），重载后仍保留；顶栏下载图标旁的收藏图标相邻并打开 `/favorites` 页（与下载页相同的 `downloads-page`/`downloads-layout`/`downloads-main`/`downloads-side` 结构、收藏行、活动状态）；本地备份 `exportLocalBackupTo` 导出收藏，`stageImportBackupFrom` 预览含「收藏 1 款」，确认恢复后收藏与列表行恢复；RT 循环 收藏→商城(详情)→库→下载→收藏；B 在商城详情（RT→库→LT 回详情）与完整 RT 循环后都回到原商城列表页并恢复卡片/滚动，绝不回到库/下载/收藏；收藏详情按 B 回 `/favorites`，本地详情按 B 回库；收藏行的取消收藏按钮移除条目、隐藏角标并显示空状态。测试前后会保存/恢复隔离 profile 的收藏文件，不改动真实数据。注意：如果宿主正在运行一个已记录在本地游戏库中的真实游戏，PlaytimeTracker 的外部游戏识别会按设计暂停手柄输入；此时应使用一个不包含正在运行游戏记录的隔离 profile 副本运行注入式手柄用例。
 
 ## 运行示例
 
@@ -70,9 +72,28 @@ node tests/v202-features-e2e.mjs
 node tests/v203-features-e2e.mjs
 node tests/v204-features-e2e.mjs
 node tests/v210-features-e2e.mjs
+node tests/v220-features-e2e.mjs
 ```
 
 各脚本如何断言、需要哪些 fixture 见脚本头注释；测试结果写入被 `.gitignore` 忽略的 `verification/`，不要提交真实环境输出。
+
+## v2.2.0 本地验证摘要
+
+2027-01-02 在隔离开发环境与最终 v2.2.0 安装包（临时安装到含空格目录 `E:\GameTools\ODE GC v220 Test`、隔离 profile 副本）上运行：
+
+| 用例 | 结果 |
+| --- | --- |
+| `tests/v220-features-e2e.mjs` | 17/17（收藏按钮/角标/文件持久化/收藏页/备份/RT-LT 循环/B 同域返回/取消收藏） |
+| `tests/v210-features-e2e.mjs` | 11/11（全屏媒体框自适应与置顶交接） |
+| `tests/v204-features-e2e.mjs` | 6/6 |
+| `tests/v203-features-e2e.mjs` | 3/3 |
+| `tests/v202-features-e2e.mjs` | 11/11 |
+| `tests/v200-features-e2e.mjs` | 24/24 |
+| `tests/v111-features-e2e.mjs` | 33/33（帮助浮层文案已加入收藏） |
+| `tests/v110-features-e2e.mjs` | 23/23 |
+| `tests/v114-launch-fullscreen-e2e.mjs` | 7/7 |
+
+未在真实游戏库上执行修复、清理、导入或卸载；未登录或修改真实网盘账号；更新测试使用假安装程序与 `file://` 本地更新源，不会运行系统安装器。历史基线 v19-lightbox-store 12/12、v19 29/29 保留作参考。
 
 ## v2.1.0 本地验证摘要
 
